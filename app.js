@@ -8,7 +8,8 @@
   };
   // The public site (data-live on <html>) has no demo unlock: premium is a waitlist until payment exists.
   const LIVE = document.documentElement.hasAttribute('data-live');
-  const SIGNUP_ENDPOINT = ''; // the owner's email service form URL, e.g. Buttondown/Kit/Mailchimp
+  // Buttondown's public embed form: the public site only, so test sign-ups in the artifact stay out of the list.
+  const SIGNUP_ENDPOINT = LIVE ? 'https://buttondown.com/api/emails/embed-subscribe/lourenco' : '';
   const E = window.Exports;
   const DAY = 86400000;
   let C; // the course
@@ -353,8 +354,10 @@
     } catch { /* no db here, or it said no: the email stays in this browser only */ }
     if (SIGNUP_ENDPOINT) {
       try {
-        const r = await within(fetch(SIGNUP_ENDPOINT, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(doc) }));
-        if (r.ok) sent.push('endpoint');
+        const body = new URLSearchParams({ email, tag: source === 'premium' ? 'premium-waitlist' : 'free-course', metadata__plan: plan, metadata__mode: mode, metadata__news: news ? 'yes' : 'no' });
+        // no-cors: a plain form post, as Buttondown's own embed does; the answer is opaque, so a sent request counts.
+        await within(fetch(SIGNUP_ENDPOINT, { method: 'POST', mode: 'no-cors', body }));
+        sent.push('buttondown');
       } catch { /* offline or refused: kept locally */ }
     }
     S.signup.sent = [...new Set([...S.signup.sent, ...sent])];
