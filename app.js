@@ -9,7 +9,7 @@
   // The public site (data-live on <html>) has no demo unlock: premium is a waitlist until payment exists.
   const LIVE = document.documentElement.hasAttribute('data-live');
   // Buttondown's public embed form: the public site only, so test sign-ups in the artifact stay out of the list.
-  const SIGNUP_ENDPOINT = LIVE ? 'https://buttondown.com/api/emails/embed-subscribe/lourenco' : '';
+  const SIGNUP_ENDPOINT = LIVE ? 'https://buttondown.com/api/emails/embed-subscribe/cyclewithsam' : '';
   const E = window.Exports;
   const DAY = 86400000;
   let C; // the course
