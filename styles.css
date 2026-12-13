@@ -467,6 +467,8 @@ main { outline: none; min-height: 70vh; }
 .pf code, .fmt-list code, .ex-note code { font-family: ui-monospace, 'SF Mono', Menlo, monospace; font-size: 0.86em; background: var(--paper-2); padding: 1px 5px; overflow-wrap: anywhere; }
 .soon { display: inline-flex; align-items: center; font-family: var(--sans); font-size: 0.75rem; font-weight: 600; padding: 3px 8px; border-radius: 999px; background: var(--paper-2); color: var(--ink-2); }
 .bulk { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
+.bulk .btn { max-width: 100%; white-space: normal; text-align: center; } /* phone: wrap inside the margin, not past it */
+@media (max-width: 480px) { .bulk .btn { padding: 0 14px; } }
 .bulk .muted { font-size: 0.88rem; }
 
 /* ---------- footer, toast ---------- */

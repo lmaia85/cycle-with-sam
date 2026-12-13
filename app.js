@@ -493,7 +493,7 @@
     </div></section>
 
     <section class="sec" id="options"><div class="wrap">
-      <div class="sec-stack"><h2 class="h-md">Free or premium</h2><p>The same course. Premium sends every session to intervals.icu or TrainingPeaks, and on to whatever you ride with.</p></div>
+      <div class="sec-stack"><h2 class="h-md">Free or premium</h2><p>The same course. Premium gives you every session as files to load into intervals.icu, TrainingPeaks, Zwift or your Garmin, and on to whatever you ride with.</p></div>
       <table class="cmp">
         <thead><tr><td></td><th scope="col">Free</th><th scope="col">Premium</th></tr></thead>
         <tbody>
@@ -502,7 +502,7 @@
           ${row('<b>.ZWO</b> for Zwift and TrainingPeaks')}
           ${row('<b>.MRC</b> and <b>.ERG</b> for TrainerRoad, Rouvy and intervals.icu')}
           ${row('Whole plan as a calendar, any week in one download')}
-          ${row('Direct sync to Garmin Connect and TrainingPeaks', '<span class="soon">Coming soon</span>')}
+          ${row('One-tap sending to intervals.icu and TrainingPeaks', '<span class="soon">Coming soon</span>')}
         </tbody>
       </table>
       <div class="cmp-go"><a class="btn btn-primary" href="#setup">Start free ${icon('right')}</a><a class="btn btn-ink" href="#premium">See premium</a></div>
@@ -1182,7 +1182,7 @@
         </ul>
         <p class="pf-note">Device not named here? If it syncs with intervals.icu or TrainingPeaks, the sessions reach it. If it syncs with neither, we can't promise it works yet.</p>
         <p class="pf-note">Final Surge only takes workouts built in its own builder or bought from its plan store, so it can't import these files. On Final Surge? Load the sessions straight onto your Garmin or into Zwift, or run free intervals.icu alongside it.</p>
-        <p class="pf-note"> One-tap sending from this site to intervals.icu and TrainingPeaks: <span class="soon">Coming soon</span></p>
+        <p class="pf-note">One-tap sending to intervals.icu and TrainingPeaks: <span class="soon">Coming soon</span></p>
         ${isPremium() ? `<div class="pf-setup" id="load">
           <h3 class="h-sm"><label for="pfSel">Set up your platform</label></h3>
           <div class="pf-sel"><select id="pfSel">${PLATFORMS.map((x) => `<option value="${x.id}"${x.id === pfId() ? ' selected' : ''}>${esc(x.name)}</option>`).join('')}</select></div>
@@ -1252,11 +1252,11 @@
     return `<div class="wrap"><article class="prose privacy">
       <header class="page-head"><h1 class="h-lg">Privacy</h1><p class="lede" style="margin-top:16px">What we keep, where, and how to get rid of it. Short, because we keep very little.</p></header>
       <h2>On your device</h2>
-      <p>Your plan, numbers, start date, test results and ticked sessions are saved in your browser, on your phone or computer. They never reach us. Clearing your browser data deletes them.</p>
+      <p>Your plan, numbers, start date, test results and ticked sessions are saved in your browser, on your phone or computer. Clearing your browser data deletes them there. Test results and ticked sessions stay in your browser.</p>
       <p>Your plan link carries your plan, numbers, training days and start date in the address, so it opens your plan on any device. If you bought Premium, it also carries the code that unlocks it. It doesn't carry your email. Anyone you send it to sees those numbers.</p>
       <h2>Your email</h2>
-      <p>When you sign up, your email goes to Brevo, the service that sends our emails. You're added only after you click the link in the confirmation email. With your email we keep your plan, how you ride (power, heart rate or feel), your rest day, your start date, your plan link and whether you ticked the box for news.</p>
-      <p>We use it to send you the course emails, from sam@fuelfinder.fit, one a week, timed from the start date you chose. We send news about new plans and offers only if you ticked the box. If you joined the Premium waiting list, we email you when it goes on sale. We never sell or share your email.</p>
+      <p>When you sign up, your email goes to Brevo, the service that sends our emails. You're added only after you click the link in the confirmation email. With your email we keep your plan, how you ride (power, heart rate or feel), your training days, your start date, your plan link and whether you ticked the box for news. The plan link holds your numbers (FTP, threshold heart rate, weight) as they were at sign-up, so our emails can open your plan.</p>
+      <p>We use it to send you the course emails, from sam@fuelfinder.fit, one a week, timed from the start date you chose. We send news about new plans and offers only if you ticked the box. We never sell or share your email.</p>
       <p>Every email has an unsubscribe link. To see what we hold, correct it or have everything deleted, email ${MAIL} or reply to any of our emails.</p>
       <h2>If you buy Premium</h2>
       <p>Stripe handles the payment. We never see your card details. Stripe tells us your email, your country, what you paid and the receipt, and we keep those records as long as tax law requires. In your browser we keep only the checkout reference that unlocks Premium.</p>
@@ -1290,14 +1290,14 @@
     return `<div class="wrap"><article class="prose privacy">
       <header class="page-head"><h1 class="h-lg">Terms</h1><p class="lede" style="margin-top:16px">The rules for using this site and buying Premium, in plain words.</p></header>
       <h2>Who you're dealing with</h2>
-      <p>Cycle with Sam is run, and Premium is sold, by Lourenço Maia, an individual based in Madrid, Spain. In these terms, "we" and "us" means him. Contact: ${MAIL}.</p>
+      <p>Cycle with Sam is run, and Premium is sold, by Lourenço Maia, an individual based in Madrid, Spain. In these terms, "we" and "us" mean Lourenço Maia. Contact: ${MAIL}.</p>
       <!-- TODO: postal address / NIF before selling -->
       <h2>The free course</h2>
       <p>The eight-week course is free to use in your browser. To open your plan you confirm your email, and we then send you one email a week. You can stop them at any time with the unsubscribe link.</p>
       <p>Use the course for your own training. You can share your plan link with friends. Please don't copy, sell or republish the course.</p>
       <h2>Premium</h2>
       <p>Premium gives you every session of your plan as device files (.FIT, .ZWO, .MRC and .ERG) and a calendar file, ready to load into intervals.icu, TrainingPeaks, your bike computer, watch or trainer app.</p>
-      <p>Until Premium is on sale, it is a waiting list. Joining is free. When it opens, we email the list a code for a lower founding price.</p>
+      <p>We may sometimes offer a discount code.</p>
       <p>Premium costs €19 plus VAT where it applies, paid once. There is no subscription and nothing renews. You see the full price, with tax, at checkout before you pay.</p>
       <p>Stripe handles the payment and sends your receipt. If the checkout names Stripe as the seller, Stripe sells Premium to you for us and its checkout terms cover the payment.</p>
       <p>Premium unlocks in your browser as soon as you pay, and you can download the files straight away. Your plan link carries it to your other devices, so keep it. If you lose access, email us with your receipt and we'll sort it out.</p>

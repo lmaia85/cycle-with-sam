@@ -312,8 +312,9 @@
 
   /* Training days. The rider ticks the days they can train: a 7-bit mask, bit 0 = Monday. Each week's sessions go onto
      ticked days only, in the order that breaks the fewest rules above (the hard ones first), then puts the week's longest
-     endurance ride on the last weekend day ticked (or before a day off when no weekend day is), and keeps sessions near
-     their written day. Ticked days left over are rest. A plan needs as many days as its busiest week has sessions. */
+     endurance ride on the last weekend day ticked (or before a day off when no weekend day is), keeps the openers as close
+     before the test as the days allow, avoids a key session the day after last week's 90-minute-plus ride, and keeps
+     sessions near their written day. Ticked days left over are rest. A plan needs as many days as its busiest week has sessions. */
   const DAYS7 = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
   const daysNeeded = (plan) => Math.max(...plan.weeks.map((wk) => wk.days.filter((d) => d.w).length));
   const planDays = (plan) => plan.weeks.reduce((m, wk) => wk.days.reduce((m2, d, i) => (d.w ? m2 | (1 << i) : m2), m), 0); // days a plan uses
@@ -323,7 +324,8 @@
     const sessions = tagged.filter((d) => d.w), spare = tagged.filter((d) => !d.w).map((d) => d.src);
     const slots = DAYS7.map((_, i) => i).filter((i) => mask & (1 << i));
     const weekend = slots.filter((i) => i >= 5).pop();
-    const endu = sessions.filter((d) => workouts[d.w].type === 'endurance');
+    const endu = sessions.filter((d) => workouts[d.w].type === 'endurance' && !/^openers/.test(d.w)); // openers are taper, never the long ride
+    const prevLong = !!(prevSun && prevSun.w && workouts[prevSun.w] && totalSeconds(workouts[prevSun.w]) >= 90 * 60);
     const longest = endu.length ? endu.reduce((a, b) => (totalSeconds(workouts[b.w]) > totalSeconds(workouts[a.w]) ? b : a)) : null;
     let best = null, bestCost = Infinity;
     for (const perm of permutations([...sessions, ...Array(slots.length - sessions.length).fill(null)])) {
@@ -332,7 +334,10 @@
       const li = longest ? wk.findIndex((d) => d.src === longest.src && d.w) : -1;
       const longCost = li < 0 ? 0 : weekend != null ? (li === weekend ? 0 : 5) : (li < 6 && wk[li + 1].w ? 3 : 0);
       const shift = wk.reduce((n, d, i) => n + (d.w ? Math.abs(i - d.src) : 0), 0);
-      const cost = 1000 * hardBreaks(wk, prevSun, workouts) + softCost(wk, prevSun, workouts) + longCost + shift;
+      const ti = wk.findIndex((d) => d.w && workouts[d.w].type === 'test'), oi = wk.findIndex((d) => d.w && /^openers/.test(d.w));
+      const openCost = ti < 0 || oi < 0 ? 0 : oi > ti ? 1000 : 20 * (ti - oi - 1); // openers before the test, the closer the better
+      const mondayKey = prevLong && wk[0].w && KEY_TYPES.has(workouts[wk[0].w].type) ? 100 : 0; // after a long Sunday, Monday is better easy
+      const cost = 1000 * hardBreaks(wk, prevSun, workouts) + openCost + mondayKey + softCost(wk, prevSun, workouts) + longCost + shift;
       if (cost < bestCost) { best = wk; bestCost = cost; }
     }
     best.forEach((d) => { if (!d.w) d.src = spare.shift(); }); // rest days take the free slots, so every src stays unique
