@@ -25,7 +25,7 @@
 
   /* ---------- plan link ---------- */
   // The rider's setup in the address (?p=mid&m=hr&h=163&s=2026-12-14), so their plan opens on any device. Numbers and a date only: never the email.
-  const LINK_KEYS = { p: 'plan', m: 'mode', f: 'ftp', h: 'lthr', w: 'weight', s: 'start' };
+  const LINK_KEYS = { p: 'plan', m: 'mode', f: 'ftp', h: 'lthr', w: 'weight', s: 'start', r: 'rest' };
   const planLink = () => {
     const q = new URLSearchParams();
     Object.entries(LINK_KEYS).forEach(([k, n]) => { if (S[n]) q.set(k, S[n]); });
@@ -40,7 +40,7 @@
       plan: C.plans[q.get('p')] ? q.get('p') : S.plan,
       mode: ['power', 'hr', 'feel'].includes(q.get('m')) ? q.get('m') : 'power',
       ftp: num('f', 50, 600), lthr: num('h', 100, 220), weight: num('w', 35, 160),
-      start: /^\d{4}-\d{2}-\d{2}$/.test(st) ? st : S.start, configured: true,
+      start: /^\d{4}-\d{2}-\d{2}$/.test(st) ? st : S.start, rest: E.WEEKDAYS.includes(q.get('r')) ? q.get('r') : '', configured: true,
     });
     save();
     history.replaceState(null, '', location.pathname + (location.hash || '#course'));
@@ -88,7 +88,12 @@
   /* ---------- the rider's numbers ---------- */
   const planKeys = () => ['low', 'mid', 'high'].filter((k) => C.plans[k]);
   const planKey = () => (C.plans[S.plan] ? S.plan : (C.plans.mid ? 'mid' : planKeys()[0]));
-  const plan = () => C.plans[planKey()];
+  // The plan with the weekdays rearranged around the rider's rest day (exports.js arrangePlan); Monday is the plan as written.
+  const arranged = {};
+  const plan = () => {
+    const k = `${planKey()}:${S.rest || 'Mon'}`;
+    return arranged[k] || (arranged[k] = E.arrangePlan(C.plans[planKey()], S.rest, C.workouts) || C.plans[planKey()]);
+  };
   const ftp = () => Math.max(50, Math.round(+S.ftp || (S.weight ? 2.5 * S.weight : 0) || 200));
   const ftpIsEstimate = () => !S.ftp;
   const lthr = () => (+S.lthr > 0 ? Math.round(+S.lthr) : null);
@@ -104,10 +109,7 @@
     return Math.min(Math.max(n, 1), plan().weeks.length);
   };
   const isPremium = () => !LIVE && !!S.premium;
-  // Week 1's device files are free to anyone who signed up; the other weeks need premium.
-  const signedUp = () => !!(S.signup && S.signup.email);
-  const inWeek1 = (w) => plan().weeks[0].days.some((d) => d.w && C.workouts[d.w] === w);
-  const canGet = (free) => isPremium() || (free && signedUp());
+  // Device files are premium only (user, 13 Dec 2026): free riders use the plan in the browser.
 
   const TYPE = {
     recovery: ['Recovery', 'z1'], endurance: ['Endurance', 'z2'], tempo: ['Tempo', 'z3'], sweetspot: ['Sweet spot', 'z4'],
@@ -167,7 +169,7 @@
     }
     return { tss, sec, n };
   }
-  const doneKey = (wi, di) => `${planKey()}:${wi}:${di}`;
+  const doneKey = (wi, di) => { const d = plan().weeks[wi].days[di]; return `${planKey()}:${wi}:${d && d.src != null ? d.src : di}`; };
   const isDone = (wi, di) => !!(S.done && S.done[doneKey(wi, di)]);
   function progress() {
     let total = 0, done = 0;
@@ -333,11 +335,9 @@
     return zipBlob(files);
   }
 
-  async function runExport(btn, msgEl, job, free = false) {
-    if (!canGet(free)) {
-      msgEl.innerHTML = free
-        ? `${icon('lock')} Week 1's files are free. <a href="#setup">Set up your plan with your email</a> to get them.`
-        : `${icon('lock')} Device files after week 1 are part of Premium. <a href="#premium">See what's included</a>, ${LIVE ? 'and leave your email to hear when it\'s on sale' : 'or leave your email there to preview them'}.`;
+  async function runExport(btn, msgEl, job) {
+    if (!isPremium()) {
+      msgEl.innerHTML = `${icon('lock')} Device files are part of Premium, and your first week is free. <a href="#premium">See what's included</a>, ${LIVE ? 'and leave your email to hear when it\'s on sale' : 'or leave your email there to preview them'}.`;
       msgEl.hidden = false; msgEl.querySelector('svg').style.cssText = 'width:14px;height:14px;display:inline;vertical-align:-2px';
       return;
     }
@@ -369,7 +369,7 @@
       // Must run before any await, while the click still counts as the rider's, or the tab is blocked.
       const f = document.createElement('form');
       Object.assign(f, { method: 'post', action: SIGNUP_ENDPOINT, target: '_blank', hidden: true });
-      Object.entries({ email, tag: source === 'premium' ? 'premium-waitlist' : 'free-course', metadata__plan: plan, metadata__mode: mode, metadata__news: news ? 'yes' : 'no', metadata__start: S.start || '', metadata__link: planLink() })
+      Object.entries({ email, tag: source === 'premium' ? 'premium-waitlist' : 'free-course', metadata__plan: plan, metadata__mode: mode, metadata__news: news ? 'yes' : 'no', metadata__start: S.start || '', metadata__rest: S.rest || 'Mon', metadata__link: planLink() })
         .forEach(([name, value]) => f.append(Object.assign(document.createElement('input'), { type: 'hidden', name, value })));
       document.body.append(f); f.submit(); f.remove();
       sent.push('buttondown');
@@ -401,7 +401,7 @@
   }
 
   /* ---------- shared bits ---------- */
-  const premBadge = (free = false) => (canGet(free) ? '' : free ? '<span class="badge">Free in week 1</span>' : `<span class="badge">${icon('lock')}Premium</span>`);
+  const premBadge = () => (isPremium() ? '' : `<span class="badge">${icon('lock')}Premium</span>`);
   const zoneKey = (w) => {
     const used = new Set(E.flatten(w.steps).map((s) => zoneFor((s.p[0] + s.p[1]) / 2).id));
     return `<div class="zone-key">${C.zones.filter((z) => used.has(z.id)).map((z) => `<span><i class="swatch" style="--c:${zoneVar(z)}"></i>${esc(z.name)}</span>`).join('')}</div>`;
@@ -485,19 +485,18 @@
     </div></section>
 
     <section class="sec" id="options"><div class="wrap">
-      <div class="sec-stack"><h2 class="h-md">Free or premium</h2><p>The same course. Week 1 on your device is free; Premium adds the other seven weeks.</p></div>
+      <div class="sec-stack"><h2 class="h-md">Free or premium</h2><p>The same course. Premium puts every session on your device, and your first week of it is free.</p></div>
       <table class="cmp">
         <thead><tr><td></td><th scope="col">Free</th><th scope="col">Premium</th></tr></thead>
         <tbody>
           <tr class="both"><th scope="row">Every plan, workout and lesson, in your watts, heart rate or effort</th><td colspan="2">Both</td></tr>
-          <tr><th scope="row">Week 1 on your Garmin or trainer app</th><td>${tick}</td><td>${tick}</td></tr>
-          ${row('<b>.FIT</b> for Garmin Edge and Forerunner, weeks 2 to 8')}
+          ${row('<b>.FIT</b> for Garmin Edge and Forerunner')}
           ${row('<b>.ZWO</b> for Zwift and TrainingPeaks')}
           ${row('<b>.MRC</b> and <b>.ERG</b> for TrainerRoad, Rouvy and intervals.icu')}
           ${row('Whole plan as a calendar, any week in one download')}
           ${row('Direct sync to Garmin Connect and TrainingPeaks', '<span class="soon">Coming soon</span>')}
         </tbody>
-        <tfoot><tr><th scope="row">Price</th><td>Free with your email</td><td>€19, paid once<br><span class="muted">€12 founding price</span></td></tr></tfoot>
+        <tfoot><tr><th scope="row">Price</th><td>Free with your email</td><td>First week free, then €19 once<br><span class="muted">€12 founding price</span></td></tr></tfoot>
       </table>
       <div class="cmp-go"><a class="btn btn-primary" href="#setup">Start free ${icon('right')}</a><a class="btn btn-ink" href="#premium">See premium</a></div>
     </div></section>`;
@@ -558,6 +557,12 @@
               <div class="inputs">${box('hr20', 'Recent hard 20-minute average (optional)', '', 175, 'bpm', 'min="100" max="230"')}
               <p id="hrEstOut" style="flex:1;min-width:220px"></p></div>
             </div>
+          </fieldset>
+
+          <fieldset class="field-group">
+            <legend>Which day do you rest?</legend>
+            <p class="field-help">Your weekend long rides stay put; the weekday sessions move around your day off.</p>
+            <div class="plan-opts rest-opts">${E.WEEKDAYS.map((d) => `<label class="plan-opt"><input type="radio" name="rest" value="${d}" ${d === (S.rest || 'Mon') ? 'checked' : ''}><span class="po-name">${d}</span></label>`).join('')}</div>
           </fieldset>
 
           <fieldset class="field-group">
@@ -622,7 +627,8 @@
       if (!validEmail(email)) { emailIn.setAttribute('aria-invalid', 'true'); emailIn.focus(); return (err.textContent = 'Enter your email address, like name@example.com.'); }
       const nums = m === 'power' ? { ftp: unk.checked ? 0 : ftpV, weight: unk.checked ? kg : (S.weight || 0), lthr: l || 0 }
         : m === 'hr' ? { lthr: hrUnk.checked ? hrEst : hrV } : {};
-      Object.assign(S, { mode: m, plan: p, ...nums, start: isoDate(d), configured: true });
+      const rest = (f.querySelector('input[name=rest]:checked') || {}).value;
+      Object.assign(S, { mode: m, plan: p, ...nums, start: isoDate(d), rest: rest === 'Mon' ? '' : rest || '', configured: true });
       save();
       saveSignup({ email, source: 'free', plan: p, mode: m, news: $('#news', root).checked }); // in the background: the plan opens now
       location.hash = `#week-${currentWeek()}`;
@@ -858,9 +864,9 @@
   };
   const filesNote = () => (mode() === 'power' ? `Built for ${ftp()} W.`
     : `The .FIT ${mode() === 'hr' ? `has heart-rate targets for ${hrBase()} bpm${lthr() ? '' : ' (placeholder)'}` : 'names each step with its effort out of 10'}. .ZWO, .MRC and .ERG are for a smart trainer, which works in power.`);
-  const fileButtons = (free = false) => `<div class="ex-btns">
+  const fileButtons = () => `<div class="ex-btns">
     ${[['fit', '.FIT'], ['zwo', '.ZWO'], ['mrc', '.MRC'], ['erg', '.ERG']].map(([f, x]) => [f, x, FILE_FOR[mode()][f]])
-      .map(([f, x, d]) => `<button type="button" class="ex-btn" data-fmt="${f}"><span class="ext">${x}</span><span class="for">${d}</span><span class="ico">${canGet(free) ? icon('down') : icon('lock')}</span></button>`).join('')}
+      .map(([f, x, d]) => `<button type="button" class="ex-btn" data-fmt="${f}"><span class="ext">${x}</span><span class="for">${d}</span><span class="ico">${isPremium() ? icon('down') : icon('lock')}</span></button>`).join('')}
   </div>`;
 
   function viewWorkout(id) {
@@ -927,11 +933,11 @@
         </div>
         ${isStrength ? '' : `<aside class="wo-side">
           <section class="export" aria-labelledby="exH">
-            <h2 id="exH">Send to your device ${premBadge(inWeek1(w))}</h2>
+            <h2 id="exH">Send to your device ${premBadge()}</h2>
             <p>${filesNote()}</p>
-            ${fileButtons(inWeek1(w))}
+            ${fileButtons()}
             <p class="ex-msg" id="exMsg" hidden></p>
-            <p class="ex-note"><a class="link-44" href="${canGet(inWeek1(w)) ? '#premium-load' : '#premium'}">How to load each file</a></p>
+            <p class="ex-note"><a class="link-44" href="${isPremium() ? '#premium-load' : '#premium'}">How to load each file</a></p>
           </section>
         </aside>`}
       </div>
@@ -952,7 +958,7 @@
   }
   function bindFiles(root, w) {
     const msg = $('#exMsg', root);
-    root.querySelectorAll('[data-fmt]').forEach((b) => b.addEventListener('click', () => runExport(b, msg, () => buildFile(w, b.dataset.fmt), inWeek1(w))));
+    root.querySelectorAll('[data-fmt]').forEach((b) => b.addEventListener('click', () => runExport(b, msg, () => buildFile(w, b.dataset.fmt))));
   }
 
   function viewLesson(id) {
@@ -1102,7 +1108,7 @@
     return `<div class="wrap">
       <header class="page-head">
         <h1 class="h-lg prem-h">Every session, on the device you ride with</h1>
-        <p class="lede" style="margin-top:18px">Files for your bike computer, trainer app and calendar, built for your numbers. Week 1 is free.</p>
+        <p class="lede" style="margin-top:18px">Files for your bike computer, trainer app and calendar, built for your numbers. Your first week is free.</p>
       </header>
 
       ${ex ? `<section class="prem-show">
@@ -1114,7 +1120,7 @@
         <div class="export">
           <h2 class="h-sm">One session, four files</h2>
           <p>${m === 'power' ? `Every workout, with targets already in your watts.` : filesNote()}</p>
-          ${fileButtons(inWeek1(ex))}
+          ${fileButtons()}
           <p class="ex-msg" id="exMsg" hidden></p>
         </div>
       </section>` : ''}
@@ -1123,14 +1129,14 @@
         <h2 class="h-md">A week at a time, or the whole plan</h2>
         <p class="sub">Built from your plan and start date${builtFor ? `, for ${builtFor}` : ''}. The zip holds the week in all four formats.</p>
         <div class="bulk">
-          <button class="btn btn-ink" type="button" id="dlWeek">${icon('zip')}Download week ${wk} (.zip) ${premBadge(wk === 1)}</button>
+          <button class="btn btn-ink" type="button" id="dlWeek">${icon('zip')}Download week ${wk} (.zip) ${premBadge()}</button>
           <button class="btn btn-line" type="button" id="dlCal">${icon('cal')}Whole plan calendar (.ics) ${premBadge()}</button>
         </div>
         <p class="ex-msg" id="bulkMsg" hidden></p>
         <div class="prem-join">
           ${isPremium() ? `<div class="row"><p>Preview is on in this browser. Nothing was bought: premium isn't on sale yet.</p><button class="btn btn-line btn-sm" type="button" id="premOff">Turn preview off</button></div>`
           : LIVE && S.waitlist ? `<div class="row"><p>You're on the list. We'll email you the €12 founding price when premium goes on sale.</p></div>`
-          : `<div class="row"><p>${LIVE ? 'Weeks 2 to 8: €19, paid once, no subscription. On sale soon; join the list for the €12 founding price.' : signedUp() ? 'Week 1\'s files are yours free. Premium, for weeks 2 to 8, isn\'t on sale yet: try it in this browser.' : 'Week 1\'s files are free with sign-up. Premium isn\'t on sale yet: try it in this browser.'}</p><button class="btn btn-ink" type="button" id="premOpen">${LIVE ? 'Get the founding price' : 'Get premium'}</button></div>
+          : `<div class="row"><p>${LIVE ? 'Your first week is free, then €19 once, no subscription. Cancel in the first week and you pay nothing. On sale soon: join the list for the €12 founding price.' : 'Premium isn\'t on sale yet. Try it in this browser, free.'}</p><button class="btn btn-ink" type="button" id="premOpen">${LIVE ? 'Get the founding price' : 'Get premium'}</button></div>
           <form id="premForm" novalidate hidden>
             <p class="field-help">${LIVE ? 'Leave your email and we\'ll send you the €12 price when premium goes on sale.' : 'Leave your email and we\'ll tell you first when it\'s on sale. The preview unlocks now.'}</p>
             <div class="inputs">${emailBox('pEmail').replace(/^<div class="inputs">|<\/div>$/g, '')}<button class="btn btn-ink" type="submit">${LIVE ? 'Join the list' : 'Unlock the preview'}</button></div>
@@ -1141,7 +1147,7 @@
       </section>
 
       <section class="sec">
-        <div class="sec-stack"><h2 class="h-md">Which file goes where</h2>${canGet(true) ? '<p>Loading steps checked against each platform\'s own help pages and forums, December 2026. Menus move; if one has, the file still works.</p>' : ''}</div>
+        <div class="sec-stack"><h2 class="h-md">Which file goes where</h2>${isPremium() ? '<p>Loading steps checked against each platform\'s own help pages and forums, December 2026. Menus move; if one has, the file still works.</p>' : ''}</div>
         <ul class="fmt-list">
           ${[['.FIT', 'Garmin workout: watts, heart rate or effort', 'Garmin Edge and Forerunner, intervals.icu'],
             ['.ZWO', 'Smart trainer, % of FTP', 'Zwift, TrainingPeaks, Rouvy, intervals.icu'],
@@ -1150,12 +1156,12 @@
             ['.ICS', 'Your plan on its dates, steps included', 'Apple, Google and Outlook calendars']]
             .map(([x, n, w]) => `<li><span class="fx">${x}</span><span class="fn">${n}</span><span class="fw">${w}</span></li>`).join('')}
         </ul>
-        ${canGet(true) ? `<div class="pf-setup" id="load">
+        ${isPremium() ? `<div class="pf-setup" id="load">
           <h3 class="h-sm">Set up your platform</h3>
           <div class="pf-pick" role="group" aria-label="Choose your platform">${PLATFORMS.map((x) => `<button type="button" data-pf="${x.id}" aria-pressed="${x.id === pfId() ? 'true' : 'false'}">${esc(x.name)}</button>`).join('')}</div>
           ${PLATFORMS.map((x) => `<div class="pf" data-pf-panel="${x.id}"${x.id === pfId() ? '' : ' hidden'}><h3>${esc(x.name)} <span class="${x.files === 'Coming soon' ? 'soon' : 'pf-files'}">${x.files}</span></h3>${x.body}</div>`).join('')}
         </div>` : `<div class="pf-preview">
-          <p class="works-note">Step-by-step setup for each platform comes with your free week 1 and with Premium.</p>
+          <p class="works-note">Step-by-step setup for each platform comes with Premium.</p>
           <p class="works-note">Direct sync to Garmin Connect and TrainingPeaks <span class="soon">Coming soon</span></p>
           <p class="works-note">Wahoo SYSTM isn't listed: we couldn't confirm it imports workout files.</p>
         </div>`}
@@ -1188,7 +1194,7 @@
     const exId = exampleId();
     if (exId) { bindChart(root, C.workouts[exId]); bindFiles(root, C.workouts[exId]); }
     const msg = $('#bulkMsg', root), wk = Math.min(S.lastWeek || currentWeek(), plan().weeks.length);
-    $('#dlWeek', root).addEventListener('click', (e) => runExport(e.currentTarget, msg, async () => [`cycle-with-sam-week-${wk}.zip`, await buildWeekZip(wk - 1)], wk === 1));
+    $('#dlWeek', root).addEventListener('click', (e) => runExport(e.currentTarget, msg, async () => [`cycle-with-sam-week-${wk}.zip`, await buildWeekZip(wk - 1)]));
     $('#dlCal', root).addEventListener('click', (e) => runExport(e.currentTarget, msg, async () => [`cycle-with-sam-${planKey()}.ics`, buildICS()]));
   }
 

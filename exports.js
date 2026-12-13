@@ -235,7 +235,59 @@
     return out;
   }
 
+  /* Rest day. Saturday and Sunday stay put (the long ride is a weekend thing); Monday to Friday are rearranged so the
+     rest falls on the rider's day, moving as few sessions as possible, and only into weeks that pass the training rules:
+     no two key sessions on consecutive days, an easy day (or rest) before a test, and no leg strength the day before
+     a key session. A rest day that breaks a rule in any week of a plan isn't offered for that plan. */
+  const WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri'];
+  const KEY_TYPES = new Set(['test', 'tempo', 'sweetspot', 'threshold', 'vo2', 'anaerobic', 'sprint']);
+  const LEG_STRENGTH = new Set(['str-legs-25', 'str-body-20']);
+  function weekOk(days, prevSun, workouts) { // days: Mon..Sun
+    const w = (d) => d && d.w ? workouts[d.w] : null;
+    const isKey = (d) => !!(w(d) && KEY_TYPES.has(w(d).type));
+    const seq = [prevSun, ...days];
+    for (let i = 1; i < seq.length; i++) {
+      const a = seq[i - 1], b = seq[i];
+      if (isKey(a) && isKey(b)) return false;
+      if (b && w(b) && w(b).type === 'test' && a && w(a) && (isKey(a) || w(a).type === 'strength' || totalSeconds(w(a)) > 75 * 60)) return false;
+      if (isKey(b) && a && LEG_STRENGTH.has(a.w)) return false;
+    }
+    return true;
+  }
+  function permutations(xs) {
+    if (xs.length < 2) return [xs];
+    return xs.flatMap((x, i) => permutations([...xs.slice(0, i), ...xs.slice(i + 1)]).map((p) => [x, ...p]));
+  }
+  function arrangeWeek(days, rest, prevSun, workouts) { // returns the rearranged week, or null if no order passes
+    const ri = WEEKDAYS.indexOf(rest);
+    if (ri < 0 || days.length !== 7 || !days[ri].w) return weekOk(days, prevSun, workouts) || ri < 0 ? days : null;
+    const tagged = days.map((d, i) => ({ ...d, src: i })); // src: the day's slot in the Monday-rest plan, so done marks follow the session
+    let best = null, bestCost = Infinity;
+    for (const perm of permutations(tagged.slice(0, 5))) {
+      if (perm[ri].w) continue;
+      const wk = [...perm.map((d, i) => ({ ...d, day: WEEKDAYS[i] })), tagged[5], tagged[6]];
+      if (!weekOk(wk, prevSun, workouts)) continue;
+      const moved = perm.filter((d, i) => d.src !== i).length;
+      const mondayKey = wk[0].w && KEY_TYPES.has(workouts[wk[0].w].type) ? 2 : 0; // after a weekend of riding, Monday is better easy
+      const restBeforeTest = wk.some((d, i) => i && d.w && workouts[d.w].type === 'test' && wk[i - 1].w && !days[i - 1].w) ? 2 : 0; // keep a rest the plan put before a test
+      const cost = moved + mondayKey + restBeforeTest;
+      if (cost < bestCost) { best = wk; bestCost = cost; }
+    }
+    return best;
+  }
+  function arrangePlan(plan, rest, workouts) { // the plan with every week rearranged, or null if the rest day doesn't fit
+    if (!rest || rest === 'Mon') return plan;
+    const weeks = [];
+    for (let i = 0; i < plan.weeks.length; i++) {
+      const days = arrangeWeek(plan.weeks[i].days, rest, i ? weeks[i - 1].days[6] : null, workouts);
+      if (!days) return null;
+      weeks.push({ ...plan.weeks[i], days });
+    }
+    return { ...plan, weeks };
+  }
+  const restDays = (plan, workouts) => WEEKDAYS.filter((r) => arrangePlan(plan, r, workouts));
+
   const slug = (s) => String(s).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 60) || 'workout';
 
-  root.Exports = { flatten, totalSeconds, stats, zoneOf, wattRange, hrRange, effortName, testEffort, HR_FLOOR, toFIT, toZWO, toMRC, toERG, toICS, describeSteps, slug, cadText, STEADY_BAND };
+  root.Exports = { flatten, totalSeconds, stats, zoneOf, wattRange, hrRange, effortName, testEffort, HR_FLOOR, toFIT, toZWO, toMRC, toERG, toICS, describeSteps, slug, arrangePlan, restDays, weekOk, WEEKDAYS, cadText, STEADY_BAND };
 })(typeof window !== 'undefined' ? window : globalThis);
