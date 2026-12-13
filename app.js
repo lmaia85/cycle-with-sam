@@ -9,6 +9,12 @@
   // The public site (data-live on <html>) has no demo unlock: premium is a waitlist until payment exists.
   const LIVE = document.documentElement.hasAttribute('data-live');
   // Buttondown's public embed form: the public site only, so test sign-ups in the artifact stay out of the list.
+  // Stripe Payment Links (€19, paid once). Live stays empty until Stripe is activated for real payments: the live site keeps the waiting list till then.
+  const CHECKOUT = { live: '', test: 'https://buy.stripe.com/test_fZu5kF77s13n5U85SA3Nm00' };
+  const ON_LIVE_HOST = location.hostname === 'train.fuelfinder.fit';
+  const CHECKOUT_URL = LIVE ? (ON_LIVE_HOST ? CHECKOUT.live : CHECKOUT.test) : '';
+  // shortcut: the session id from Stripe's return address isn't checked with Stripe (no server), so like the rest of premium this is honour-system in the browser; add a small server check if people start faking it.
+  const okPurchase = (id) => /^cs_(live|test)_[A-Za-z0-9]+$/.test(id || '') && !(ON_LIVE_HOST && !id.startsWith('cs_live_'));
   const SIGNUP_ENDPOINT = LIVE ? 'https://buttondown.com/api/emails/embed-subscribe/cyclewithsam' : '';
   const E = window.Exports;
   const DAY = 86400000;
@@ -25,7 +31,7 @@
 
   /* ---------- plan link ---------- */
   // The rider's setup in the address (?p=mid&m=hr&h=163&s=2026-12-14), so their plan opens on any device. Numbers and a date only: never the email.
-  const LINK_KEYS = { p: 'plan', m: 'mode', f: 'ftp', h: 'lthr', w: 'weight', s: 'start', r: 'rest' };
+  const LINK_KEYS = { p: 'plan', m: 'mode', f: 'ftp', h: 'lthr', w: 'weight', s: 'start', r: 'rest', k: 'purchase' };
   const planLink = () => {
     const q = new URLSearchParams();
     Object.entries(LINK_KEYS).forEach(([k, n]) => { if (S[n]) q.set(k, S[n]); });
@@ -40,7 +46,7 @@
       plan: C.plans[q.get('p')] ? q.get('p') : S.plan,
       mode: ['power', 'hr', 'feel'].includes(q.get('m')) ? q.get('m') : 'power',
       ftp: num('f', 50, 600), lthr: num('h', 100, 220), weight: num('w', 35, 160),
-      start: /^\d{4}-\d{2}-\d{2}$/.test(st) ? st : S.start, rest: E.WEEKDAYS.includes(q.get('r')) ? q.get('r') : '', configured: true,
+      start: /^\d{4}-\d{2}-\d{2}$/.test(st) ? st : S.start, rest: E.WEEKDAYS.includes(q.get('r')) ? q.get('r') : '', purchase: okPurchase(q.get('k')) ? q.get('k') : S.purchase, configured: true,
     });
     save();
     history.replaceState(null, '', location.pathname + (location.hash || '#course'));
@@ -108,7 +114,7 @@
     const n = Math.floor((today() - start()) / DAY / 7) + 1;
     return Math.min(Math.max(n, 1), plan().weeks.length);
   };
-  const isPremium = () => !LIVE && !!S.premium;
+  const isPremium = () => !!S.purchase || (!LIVE && !!S.premium);
   // Device files are premium only (user, 13 Dec 2026): free riders use the plan in the browser.
 
   const TYPE = {
@@ -337,7 +343,7 @@
 
   async function runExport(btn, msgEl, job) {
     if (!isPremium()) {
-      msgEl.innerHTML = `${icon('lock')} Device files are part of Premium, and your first week is free. <a href="#premium">See what's included</a>, ${LIVE ? 'and leave your email to hear when it\'s on sale' : 'or leave your email there to preview them'}.`;
+      msgEl.innerHTML = `${icon('lock')} Device files are part of Premium. <a href="#premium">See what's included</a>${CHECKOUT_URL ? '' : LIVE ? ', and leave your email to hear when it\'s on sale' : ', or leave your email there to preview them'}.`;
       msgEl.hidden = false; msgEl.querySelector('svg').style.cssText = 'width:14px;height:14px;display:inline;vertical-align:-2px';
       return;
     }
@@ -485,7 +491,7 @@
     </div></section>
 
     <section class="sec" id="options"><div class="wrap">
-      <div class="sec-stack"><h2 class="h-md">Free or premium</h2><p>The same course. Premium puts every session on your device, and your first week of it is free.</p></div>
+      <div class="sec-stack"><h2 class="h-md">Free or premium</h2><p>The same course. Premium puts every session on your device.</p></div>
       <table class="cmp">
         <thead><tr><td></td><th scope="col">Free</th><th scope="col">Premium</th></tr></thead>
         <tbody>
@@ -496,7 +502,7 @@
           ${row('Whole plan as a calendar, any week in one download')}
           ${row('Direct sync to Garmin Connect and TrainingPeaks', '<span class="soon">Coming soon</span>')}
         </tbody>
-        <tfoot><tr><th scope="row">Price</th><td>Free with your email</td><td>First week free, then €19 once<br><span class="muted">€12 founding price</span></td></tr></tfoot>
+        <tfoot><tr><th scope="row">Price</th><td>Free with your email</td><td>€19, paid once<br><span class="muted">€12 founding price</span></td></tr></tfoot>
       </table>
       <div class="cmp-go"><a class="btn btn-primary" href="#setup">Start free ${icon('right')}</a><a class="btn btn-ink" href="#premium">See premium</a></div>
     </div></section>`;
@@ -1108,7 +1114,7 @@
     return `<div class="wrap">
       <header class="page-head">
         <h1 class="h-lg prem-h">Every session, on the device you ride with</h1>
-        <p class="lede" style="margin-top:18px">Files for your bike computer, trainer app and calendar, built for your numbers. Your first week is free.</p>
+        <p class="lede" style="margin-top:18px">Files for your bike computer, trainer app and calendar, built for your numbers.</p>
       </header>
 
       ${ex ? `<section class="prem-show">
@@ -1134,9 +1140,11 @@
         </div>
         <p class="ex-msg" id="bulkMsg" hidden></p>
         <div class="prem-join">
-          ${isPremium() ? `<div class="row"><p>Preview is on in this browser. Nothing was bought: premium isn't on sale yet.</p><button class="btn btn-line btn-sm" type="button" id="premOff">Turn preview off</button></div>`
+          ${S.purchase ? `<div class="row"><p>Premium is yours: every session, on any device. Paid once, nothing more to pay. Your plan link carries it to your other devices.</p></div>`
+          : isPremium() ? `<div class="row"><p>Preview is on in this browser. Nothing was bought: premium isn't on sale yet.</p><button class="btn btn-line btn-sm" type="button" id="premOff">Turn preview off</button></div>`
+          : CHECKOUT_URL ? `<div class="row"><p>€19, paid once, no subscription. Have a founding code? Add it at checkout.</p><a class="btn btn-ink" href="${CHECKOUT_URL}">Buy Premium, €19</a></div>`
           : LIVE && S.waitlist ? `<div class="row"><p>You're on the list. We'll email you the €12 founding price when premium goes on sale.</p></div>`
-          : `<div class="row"><p>${LIVE ? 'Your first week is free, then €19 once, no subscription. Cancel in the first week and you pay nothing. On sale soon: join the list for the €12 founding price.' : 'Premium isn\'t on sale yet. Try it in this browser, free.'}</p><button class="btn btn-ink" type="button" id="premOpen">${LIVE ? 'Get the founding price' : 'Get premium'}</button></div>
+          : `<div class="row"><p>${LIVE ? '€19, paid once, no subscription. On sale soon: join the list for the €12 founding price.' : 'Premium isn\'t on sale yet. Try it in this browser, free.'}</p><button class="btn btn-ink" type="button" id="premOpen">${LIVE ? 'Get the founding price' : 'Get premium'}</button></div>
           <form id="premForm" novalidate hidden>
             <p class="field-help">${LIVE ? 'Leave your email and we\'ll send you the €12 price when premium goes on sale.' : 'Leave your email and we\'ll tell you first when it\'s on sale. The preview unlocks now.'}</p>
             <div class="inputs">${emailBox('pEmail').replace(/^<div class="inputs">|<\/div>$/g, '')}<button class="btn btn-ink" type="submit">${LIVE ? 'Join the list' : 'Unlock the preview'}</button></div>
@@ -1261,6 +1269,14 @@
   }
 
   /* ---------- boot ---------- */
+  function readPurchase() { // Stripe sends buyers back to ?paid=<checkout session id>#premium
+    const id = new URLSearchParams(location.search).get('paid');
+    if (!okPurchase(id)) return false;
+    S.purchase = id; save();
+    history.replaceState(null, '', location.pathname + '#premium');
+    return true;
+  }
+
   function boot() {
     C = window.COURSE;
     if (!C || !C.plans || !C.workouts) { $('#main').innerHTML = viewMissing('The course data didn\'t load.'); return; }
@@ -1272,9 +1288,9 @@
     });
     matchMedia('(prefers-color-scheme: dark)').addEventListener('change', applyTheme);
     addEventListener('hashchange', () => render());
-    const fromLink = readPlanLink();
+    const fromLink = readPlanLink(), bought = readPurchase();
     render(true);
-    if (fromLink) toast('Your plan is loaded on this device.');
+    if (bought) toast('Premium is on. Thank you!'); else if (fromLink) toast('Your plan is loaded on this device.');
   }
 
   if (window.COURSE) boot();
