@@ -42,6 +42,13 @@
     if (!q.has('p')) return false;
     const num = (k, lo, hi) => { const n = +q.get(k); return n >= lo && n <= hi ? n : 0; };
     const st = q.get('s') || '';
+    // Same plan already in this browser (an email button, say): keep the rider's newer numbers, like a week 1 test result.
+    if (S.configured && S.plan === q.get('p') && S.start === st) {
+      Object.assign(S, { verified: true, purchase: okPurchase(q.get('k')) ? q.get('k') : S.purchase });
+      save();
+      history.replaceState(null, '', location.pathname + (location.hash || '#course'));
+      return true;
+    }
     Object.assign(S, {
       plan: C.plans[q.get('p')] ? q.get('p') : S.plan,
       mode: ['power', 'hr', 'feel'].includes(q.get('m')) ? q.get('m') : 'power',
@@ -658,15 +665,15 @@
     const days = wk.days.map((d, di) => {
       const date = dateOf(wi, di), w = d.w && C.workouts[d.w], done = isDone(wi, di);
       const head = `<div class="day-date"><b>${esc(DOW[date.getDay()])}</b><span>${date.getDate()} ${MON[date.getMonth()]}</span></div>`;
+      const tick = `<button type="button" class="day-tick" data-done="${wi}:${di}" aria-pressed="${done}" aria-label="${done ? 'Done' : 'Mark done'}: ${esc(DOW[date.getDay()])}">${icon('check')}</button>`;
       const cls = `day${sameDay(date, t) ? ' is-today' : ''}${done ? ' is-done' : ''}`;
-      if (!w) return `<div class="${cls} is-rest">${head}<div class="day-body"><p class="day-rest">Rest</p><p>Off the bike. Sleep, eat, walk.</p></div></div>`;
+      if (!w) return `<div class="${cls} is-rest"><div class="day-top">${head}</div><div class="day-body"><p class="day-rest">Rest</p><p>Off the bike. Sleep, eat, walk.</p></div></div>`;
       const st = stats(w), flat = E.flatten(w.steps);
-      return `<div class="${cls}">${head}<div class="day-body">
+      return `<div class="${cls}"><div class="day-top">${head}${tick}</div><div class="day-body">
         <span class="day-type"><i class="swatch" style="--c:${typeColor(w.type)}"></i>${esc(typeName(w.type))}${d.opt ? ' · optional' : ''}</span>
         <a class="day-name" href="#workout-${safeId(d.w)}">${esc(w.name)}</a>
         ${flat.length ? `<div class="day-mini">${profileChart(w, { mini: true })}</div>` : ''}
-        <div class="day-stats"><span><b>${hm(st.seconds)}</b></span>${st.tss ? `<span>Load <b>${st.tss}</b></span>` : ''}</div>
-        <div class="done-btn"><button type="button" data-done="${wi}:${di}" aria-pressed="${done}">${icon('check')}${done ? 'Done' : 'Mark done'}</button></div>
+        <div class="day-stats"><span><b>${hm(st.seconds)}</b></span></div>
       </div></div>`;
     }).join('');
 
@@ -675,9 +682,9 @@
         <div class="dash-top">
           <div class="dash-meta">
             <h1 class="dash-h">Your ${pl.weeks.length === 8 ? 'eight' : pl.weeks.length} weeks</h1>
-            <span><b>${esc(PLAN_NAME[planKey()] || '')}</b> · ${esc(pl.label)}</span><span>${numbersLine()}</span>${mode() === 'power' && lthr() ? `<span>Threshold heart rate ${lthr()} bpm</span>` : ''}<span>Starts ${fmtDate(start())}</span>
+            <p class="dash-sub">${[esc(PLAN_NAME[planKey()] || ''), esc(pl.label.toLowerCase()), numbersLine(), mode() === 'power' && lthr() ? `threshold heart rate ${lthr()} bpm` : '', `starts ${fmtDate(start())}`].filter(Boolean).join(' · ')}</p>
           </div>
-          <div class="dash-acts">${LIVE && configured() ? `<button class="btn btn-line btn-sm" type="button" id="copyLink">${icon('link')}Copy your plan link</button>` : ''}<a class="btn btn-line btn-sm" href="#setup">Change plan or numbers</a></div>
+          <div class="dash-acts">${LIVE && configured() ? `<button class="btn btn-line btn-sm" type="button" id="copyLink">${icon('link')}Copy plan link</button>` : ''}<a class="btn btn-line btn-sm" href="#setup">Edit plan</a></div>
         </div>
         ${!configured() ? `<div class="notice"><span>You're looking at the ${esc(pl.label.toLowerCase())} plan with a 200 W placeholder FTP.</span><a class="btn btn-ink btn-sm" href="#setup">Set up your plan</a></div>`
           : mode() === 'feel' ? ''
@@ -691,7 +698,7 @@
       <section class="week-head">
         <div class="wh-title">
           <h2>${esc(String(wk.title || `Week ${n}`).replace(/^Week \d+:\s*/, ''))}</h2>
-          <p class="week-sum"><span><b>Week ${n}</b> of ${pl.weeks.length} · ${esc(wk.focus || '')}</span><span><b>${hm(load.sec)}</b> riding</span><span><b>${load.tss}</b> load (TSS)</span><span><b>${load.n}</b> sessions</span><span>${fmtDate(dateOf(wi, 0), false)} – ${fmtDate(dateOf(wi, 6), false)}</span></p>
+          <p class="week-sum"><span><b>${hm(load.sec)}</b> riding</span><span><b>${load.n}</b> sessions</span><span>${fmtDate(dateOf(wi, 0), false)} – ${fmtDate(dateOf(wi, 6), false)}</span></p>
         </div>
         <p class="wh-note">${md(wk.note || '')}</p>
       </section>

@@ -237,22 +237,43 @@
 
   /* Rest day. Saturday and Sunday stay put (the long ride is a weekend thing); Monday to Friday are rearranged so the
      rest falls on the rider's day, moving as few sessions as possible, and only into weeks that pass the training rules:
-     no two key sessions on consecutive days, an easy day (or rest) before a test, and no leg strength the day before
-     a key session. A rest day that breaks a rule in any week of a plan isn't offered for that plan. */
+     no two key sessions on consecutive days, no key session the day after a long ride, no VO2 max or test the day
+     before a long ride, and an easy day (or rest) before a test. Softer rules cost points, so the best order avoids
+     them when it can: leg strength the day before a key session, and any key session the day before a long ride.
+     A rest day that breaks a hard rule in any week of a plan isn't offered for that plan. */
   const WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri'];
   const KEY_TYPES = new Set(['test', 'tempo', 'sweetspot', 'threshold', 'vo2', 'anaerobic', 'sprint']);
+  const MAX_TYPES = new Set(['test', 'vo2', 'anaerobic']);
   const LEG_STRENGTH = new Set(['str-legs-25', 'str-body-20']);
-  function weekOk(days, prevSun, workouts) { // days: Mon..Sun
+  const dayTags = (workouts) => {
     const w = (d) => d && d.w ? workouts[d.w] : null;
     const isKey = (d) => !!(w(d) && KEY_TYPES.has(w(d).type));
+    // a long ride: 2.5 hours or more, or any long ride with tempo blocks
+    const isLong = (d) => !!(w(d) && w(d).type === 'endurance' && (/^long-/.test(d.w) || totalSeconds(w(d)) >= 150 * 60));
+    return { w, isKey, isLong };
+  };
+  function weekOk(days, prevSun, workouts) { // days: Mon..Sun
+    const { w, isKey, isLong } = dayTags(workouts);
     const seq = [prevSun, ...days];
     for (let i = 1; i < seq.length; i++) {
       const a = seq[i - 1], b = seq[i];
       if (isKey(a) && isKey(b)) return false;
+      if (isLong(a) && isKey(b)) return false;
+      if (isLong(b) && w(a) && MAX_TYPES.has(w(a).type)) return false;
       if (b && w(b) && w(b).type === 'test' && a && w(a) && (isKey(a) || w(a).type === 'strength' || totalSeconds(w(a)) > 75 * 60)) return false;
-      if (isKey(b) && a && LEG_STRENGTH.has(a.w)) return false;
     }
     return true;
+  }
+  function softCost(days, prevSun, workouts) { // rules to avoid when an order allows it
+    const { isKey, isLong } = dayTags(workouts);
+    const seq = [prevSun, ...days];
+    let cost = 0;
+    for (let i = 1; i < seq.length; i++) {
+      const a = seq[i - 1], b = seq[i];
+      if (isKey(b) && a && LEG_STRENGTH.has(a.w)) cost += 10;
+      if (isKey(a) && isLong(b)) cost += 10;
+    }
+    return cost;
   }
   function permutations(xs) {
     if (xs.length < 2) return [xs];
@@ -270,7 +291,7 @@
       const moved = perm.filter((d, i) => d.src !== i).length;
       const mondayKey = wk[0].w && KEY_TYPES.has(workouts[wk[0].w].type) ? 2 : 0; // after a weekend of riding, Monday is better easy
       const restBeforeTest = wk.some((d, i) => i && d.w && workouts[d.w].type === 'test' && wk[i - 1].w && !days[i - 1].w) ? 2 : 0; // keep a rest the plan put before a test
-      const cost = moved + mondayKey + restBeforeTest;
+      const cost = moved + mondayKey + restBeforeTest + softCost(wk, prevSun, workouts);
       if (cost < bestCost) { best = wk; bestCost = cost; }
     }
     return best;
@@ -289,5 +310,5 @@
 
   const slug = (s) => String(s).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 60) || 'workout';
 
-  root.Exports = { flatten, totalSeconds, stats, zoneOf, wattRange, hrRange, effortName, testEffort, HR_FLOOR, toFIT, toZWO, toMRC, toERG, toICS, describeSteps, slug, arrangePlan, restDays, weekOk, WEEKDAYS, cadText, STEADY_BAND };
+  root.Exports = { flatten, totalSeconds, stats, zoneOf, wattRange, hrRange, effortName, testEffort, HR_FLOOR, toFIT, toZWO, toMRC, toERG, toICS, describeSteps, slug, arrangePlan, restDays, weekOk, softCost, WEEKDAYS, cadText, STEADY_BAND };
 })(typeof window !== 'undefined' ? window : globalThis);

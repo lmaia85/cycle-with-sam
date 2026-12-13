@@ -13,6 +13,8 @@
   }
   function cooldown(sec) { return { d: sec || 300, p: [0.60, 0.40], t: "Cool down" }; }
   function easy(sec) { return { d: sec, p: [0.55, 0.55], t: "Easy" }; }
+  // A short build after the warm-up, so the first hard effort isn't a shock.
+  function build() { return [{ d: 180, p: [0.80, 0.85], t: "Build" }, easy(120)]; }
 
   var ZONES = [
     { id: "z1", name: "Recovery",      lo: 0,    hi: 0.55, hr: [0, 0.68],    rpe: [1, 2],   feel: "Barely pedalling. Full conversation." },
@@ -25,13 +27,11 @@
   ];
 
   // Long steady rides: a beep every 30 minutes doubles as an eating reminder.
-  function longRide(blocks) {
+  function longRide(blocks, tail) {
     return [
       { d: 600, p: [0.45, 0.65], t: "Warm up" },
       { repeat: blocks, steps: [{ d: 1800, p: [0.68, 0.68], c: [85, 95], t: "Steady + eat" }] },
-      { d: 900, p: [0.68, 0.68], t: "Steady" },
-      cooldown(300),
-    ];
+    ].concat(tail === 0 ? [] : [{ d: tail || 900, p: [0.68, 0.68], t: "Steady" }], [cooldown(300)]);
   }
   var LONG_OUTDOOR = "Pick a route with few junctions and gentle terrain. Ride at RPE 2 to 3, heart rate 69 to 83% of threshold: you should be able to talk in full sentences all the way. Shift down early on climbs and let your speed drop rather than your breathing rise. Eat something every 30 minutes from the first half hour.";
   var LONG_INDOOR = "Long indoor rides are tough on the mind. Split it into 30-minute chunks, use a big fan, have two bottles ready and stand for a few pedal strokes every 10 minutes to ease the saddle.";
@@ -115,12 +115,26 @@
         { d: 300, p: [0.60, 0.45], t: "Cool down" },
       ],
     },
+    "end-105": {
+      name: "Long ride 1 h 45", type: "endurance",
+      summary: "An hour and three-quarters of steady zone 2, eating every 30 minutes.",
+      purpose: "A first step up from the 90-minute ride. It trains your heart, muscles and fat burning, and starts the habit of eating on the bike: 30 to 60 g of carbohydrate an hour.",
+      indoor: LONG_INDOOR, outdoor: LONG_OUTDOOR,
+      steps: longRide(3, 0),
+    },
     "end-120": {
       name: "Long ride 2 h", type: "endurance",
       summary: "Two hours of steady zone 2, eating every 30 minutes.",
       purpose: "The long ride is where endurance is built. Two steady hours train your heart, muscles and fat burning, and teach you to eat on the bike.",
       indoor: LONG_INDOOR, outdoor: LONG_OUTDOOR,
       steps: longRide(3),
+    },
+    "end-135": {
+      name: "Long ride 2 h 15", type: "endurance",
+      summary: "Two and a quarter hours of steady zone 2, eating every 30 minutes.",
+      purpose: "The longest ride in the low plan. It stretches your aerobic endurance a little further and keeps your fuelling going as the ride wears on: 30 to 60 g of carbohydrate an hour.",
+      indoor: LONG_INDOOR, outdoor: LONG_OUTDOOR,
+      steps: longRide(4, 0),
     },
     "end-150": {
       name: "Long ride 2.5 h", type: "endurance",
@@ -139,9 +153,16 @@
     "end-210": {
       name: "Long ride 3.5 h", type: "endurance",
       summary: "Three and a half hours of steady zone 2, fuelling as you go.",
-      purpose: "The longest ride in the course. It builds durability, so your power holds up in the last hour, and rehearses event-day eating at 60 to 90 g of carbohydrate an hour.",
+      purpose: "It builds durability, so your power holds up in the last hour, and rehearses event-day eating at 60 to 90 g of carbohydrate an hour.",
       indoor: LONG_INDOOR, outdoor: LONG_OUTDOOR,
       steps: longRide(6),
+    },
+    "end-240": {
+      name: "Long ride 4 h", type: "endurance",
+      summary: "Four hours of steady zone 2, fuelling as you go.",
+      purpose: "The longest ride in the course. Four steady hours build the durability to ride strongly at the end of a long sportive, and give you a full rehearsal of event-day eating at 60 to 90 g of carbohydrate an hour.",
+      indoor: LONG_INDOOR, outdoor: LONG_OUTDOOR,
+      steps: longRide(7),
     },
     "long-120-tempo": {
       name: "Long ride 2 h with tempo", type: "endurance",
@@ -208,6 +229,23 @@
           { d: 180, p: [0.50, 0.50], t: "Easy" },
         ] },
         { d: 480, p: [0.62, 0.62], t: "Endurance" },
+        cooldown(300),
+      ],
+    },
+    "acc-60": {
+      name: "Endurance 60 + accelerations", type: "endurance",
+      summary: "An easy hour with four short, brisk accelerations.",
+      purpose: "Keeps your legs awake in a lighter week without adding fatigue. The accelerations are quick and brisk, not all-out sprints, with plenty of easy riding after each.",
+      indoor: "Ride at 65% of FTP. For each acceleration, lift to about 130% for 15 seconds at cadence 100 to 110, then spin easy for nearly 6 minutes. Resistance mode works better than ERG for such short efforts.",
+      outdoor: "Easy route at RPE 2 to 3. For each acceleration, pick a flat road with clear sight lines and ride 15 seconds at RPE 7 to 8: fast, but not flat out. Then spin easy. Heart rate won't react in 15 seconds, so go by feel.",
+      steps: [
+        { d: 600, p: [0.45, 0.65], t: "Warm up" },
+        { d: 900, p: [0.65, 0.65], c: [85, 95], t: "Endurance" },
+        { repeat: 4, steps: [
+          { d: 15, p: [1.30, 1.30], c: [100, 110], t: "Accelerate" },
+          { d: 345, p: [0.55, 0.55], t: "Easy" },
+        ] },
+        { d: 360, p: [0.62, 0.62], t: "Endurance" },
         cooldown(300),
       ],
     },
@@ -291,12 +329,12 @@
       name: "Sweet spot 3 × 12", type: "sweetspot",
       summary: "Three 12-minute sweet spot efforts.",
       purpose: "A step up in time at sweet spot. Longer efforts build the endurance to hold strong power and push FTP up.",
-      indoor: "Efforts at 90% of FTP, cadence 85 to 95, with 4 minutes easy between.",
+      indoor: "Efforts at 90% of FTP, cadence 85 to 95, with 5 minutes easy between.",
       outdoor: "A long flat road or steady climb. RPE 6, heart rate rising to about 90 to 95% of threshold by the end of each effort. If you have to stop at a junction, restart the timer and carry on.",
       steps: warmup().concat([
         { repeat: 3, steps: [
           { d: 720, p: [0.90, 0.90], c: [85, 95], t: "Sweet spot" },
-          easy(240),
+          easy(300),
         ] },
         cooldown(300),
       ]),
@@ -335,12 +373,12 @@
       name: "Threshold 4 × 8", type: "threshold",
       summary: "Four 8-minute efforts right at threshold.",
       purpose: "Threshold work raises the power you can hold for about an hour. Eight-minute efforts are short enough to hit the target and long enough to matter.",
-      indoor: "Efforts at 100% of FTP, cadence 85 to 95, with 4 minutes easy between. If you can't finish the third, take the fourth at 95%.",
+      indoor: "Efforts at 100% of FTP, cadence 85 to 95, with 5 minutes easy between. If you can't finish the third, take the fourth at 95%.",
       outdoor: "A climb or flat road where you can ride 8 minutes unbroken. RPE 7, breathing deep and rhythmic, a few words at most. Heart rate will reach roughly 95 to 100% of threshold by the end of each effort.",
       steps: warmup().concat([
         { repeat: 4, steps: [
           { d: 480, p: [1.00, 1.00], c: [85, 95], t: "Threshold" },
-          easy(240),
+          easy(300),
         ] },
         cooldown(300),
       ]),
@@ -363,9 +401,9 @@
       name: "Threshold 2 × 20", type: "threshold",
       summary: "The classic: two 20-minute efforts at threshold.",
       purpose: "Forty minutes at threshold is the benchmark session for a strong rider. It builds FTP, pacing skill and the mental toughness to hold steady when it hurts.",
-      indoor: "Efforts at 96% of FTP, cadence 85 to 95, with 5 minutes easy between. A fan, a towel and a bottle make a real difference.",
+      indoor: "Efforts at 96% of FTP, cadence 85 to 95, with 5 minutes easy between. A 3-minute build at 80 to 85% after the warm-up gets you ready for the first one. A fan, a towel and a bottle make a real difference.",
       outdoor: "A long climb or a quiet road with no junctions. RPE 7, heart rate settling at about 95 to 100% of threshold. Pace the first 5 minutes a touch easy and finish strong.",
-      steps: warmup().concat([
+      steps: warmup().concat(build(), [
         { repeat: 2, steps: [
           { d: 1200, p: [0.96, 0.96], c: [85, 95], t: "Threshold" },
           easy(300),
@@ -377,9 +415,9 @@
       name: "Over-unders 4 × 10", type: "threshold",
       summary: "Four 10-minute blocks that alternate just under and just over threshold.",
       purpose: "Over-unders teach your body to clear the fatigue of a surge while still riding hard: what happens when a climb kicks up or a group accelerates. They make steady threshold feel easier.",
-      indoor: "Each block: 90 seconds at 95% of FTP, then 60 seconds at 105%, four times. Five minutes easy between blocks. Resistance mode lets you feel the changes; ERG mode does it for you. If the third block fades, stop at three.",
+      indoor: "Each block: 90 seconds at 95% of FTP, then 60 seconds at 105%, four times. Five minutes easy between blocks, and a 3-minute build at 80 to 85% before the first. Resistance mode lets you feel the changes; ERG mode does it for you. If the third block fades, stop at three.",
       outdoor: "Use a long climb or steady road. 'Under' is RPE 6 to 7; 'over' is RPE 8, a clear lift in effort without sprinting. Heart rate will sit close to threshold and rise through each block, so pace the overs by feel.",
-      steps: warmup().concat([
+      steps: warmup().concat(build(), [
         { repeat: 4, steps: [
           { d: 90, p: [0.95, 0.95], c: [85, 95], t: "Under" },
           { d: 60, p: [1.05, 1.05], c: [90, 100], t: "Over" },
@@ -434,16 +472,16 @@
       name: "VO2 max 30/30s", type: "vo2",
       summary: "Two sets of ten 30-second hard efforts with 30 seconds easy.",
       purpose: "Short on-off efforts push your heart and lungs towards their maximum while each effort stays manageable. A friendly way into VO2 max work.",
-      indoor: "Hard 30 s at 120% of FTP, cadence 95 to 110, then 30 s at 50%. Five minutes easy between sets. Resistance mode is better than ERG for such short efforts.",
+      indoor: "Hard 30 s at 125% of FTP, cadence 95 to 110, then 30 s at 50%. Five minutes easy between sets. If 125% feels easy, ride the hardest you can repeat for all ten. Resistance mode is better than ERG for such short efforts.",
       outdoor: "A flat road or gentle drag with no junctions. Hard 30 s at RPE 8 to 9, then soft-pedal 30 s. Heart rate lags, so ignore it and go by feel: hard but repeatable, never a sprint.",
       steps: warmup().concat([
         { repeat: 10, steps: [
-          { d: 30, p: [1.20, 1.20], c: [95, 110], t: "Hard 30" },
+          { d: 30, p: [1.25, 1.25], c: [95, 110], t: "Hard 30" },
           { d: 30, p: [0.50, 0.50], t: "Easy 30" },
         ] },
         easy(300),
         { repeat: 10, steps: [
-          { d: 30, p: [1.20, 1.20], c: [95, 110], t: "Hard 30" },
+          { d: 30, p: [1.25, 1.25], c: [95, 110], t: "Hard 30" },
           { d: 30, p: [0.50, 0.50], t: "Easy 30" },
         ] },
         cooldown(600),
@@ -491,9 +529,9 @@
       name: "VO2 max 5 × 4", type: "vo2",
       summary: "Five 4-minute efforts at VO2 max power: a classic.",
       purpose: "Four-minute efforts give you several minutes close to your maximum oxygen uptake. This raises the ceiling that your threshold sits under.",
-      indoor: "Efforts at 112% of FTP, cadence 90 to 105, with 4 minutes easy between. The last minute of each should be very hard but doable.",
+      indoor: "Efforts at 112% of FTP, cadence 90 to 105, with 4 minutes easy between. A 3-minute build at 80 to 85% after the warm-up gets you ready for the first one. The last minute of each should be very hard but doable.",
       outdoor: "A climb of 4 minutes or more is ideal. Ride up hard, wait 30 to 60 seconds at the top until your breathing settles, then recover on the way down. RPE 8 to 9. Heart rate should reach above threshold by minute 3; if it doesn't on the last efforts, you're tired, so stop there.",
-      steps: warmup().concat([
+      steps: warmup().concat(build(), [
         { repeat: 5, steps: [
           { d: 240, p: [1.12, 1.12], c: [90, 105], t: "VO2 max" },
           { d: 240, p: [0.50, 0.50], t: "Easy" },
@@ -505,9 +543,9 @@
       name: "VO2 max 4 × 5", type: "vo2",
       summary: "Four 5-minute efforts at VO2 max power: the hardest VO2 session in the course.",
       purpose: "Longer VO2 max efforts mean more time near your maximum. Pace each one evenly; it's tougher than it looks on paper.",
-      indoor: "Efforts at 110% of FTP, cadence 90 to 105, with 5 minutes easy between.",
+      indoor: "Efforts at 110% of FTP, cadence 90 to 105, with 5 minutes easy between. A 3-minute build at 80 to 85% after the warm-up gets you ready for the first one.",
       outdoor: "A 5-minute climb or a long, quiet road. RPE 8 to 9. Start each effort controlled; the last two minutes are where the work happens. Heart rate will reach above threshold.",
-      steps: warmup().concat([
+      steps: warmup().concat(build(), [
         { repeat: 4, steps: [
           { d: 300, p: [1.10, 1.10], c: [90, 105], t: "VO2 max" },
           { d: 300, p: [0.50, 0.50], t: "Easy" },
@@ -615,21 +653,20 @@
     },
     "str-legs-25": {
       name: "Kettlebell legs 25", type: "strength", minutes: 25, steps: [],
-      summary: "Squat, hinge and single-leg strength with one kettlebell.",
-      purpose: "Builds strength in the glutes, quads and hamstrings that drive the pedals, plus the single-leg control that keeps your knees tracking well. Rest 60 to 90 seconds between sets. Pick a weight you can move with good form and two reps to spare.",
+      summary: "Heavier squat, hinge and lunge strength with one kettlebell.",
+      purpose: "Builds strength in the glutes, quads and hamstrings that drive the pedals, plus the single-leg control that keeps your knees tracking well. Use a heavier bell than feels comfortable for high reps: one you could lift about 10 times, so each set of 6 to 8 leaves two reps to spare. Alternate the squats and deadlifts, resting about 90 seconds between sets.",
       exercises: [
-        { name: "Goblet squat", sets: 3, reps: 10, how: "Hold the kettlebell by the horns against your chest, feet shoulder-width apart, toes turned out slightly. Sit down between your heels, chest up, until your thighs are at least level with the floor. Drive up through your whole foot. Knees follow the line of your toes." },
-        { name: "Kettlebell Romanian deadlift", sets: 3, reps: 10, how: "Stand tall, bell in both hands in front of your thighs. With a soft bend in the knees, push your hips back and slide the bell down your legs, back flat. Stop when you feel a strong stretch in your hamstrings, usually just below the knee, then drive your hips forward to stand." },
-        { name: "Reverse lunge", sets: 3, reps: 8, how: "Each leg. Hold the bell at your chest. Step one foot back and lower until both knees are bent to about 90 degrees, back knee just above the floor. Push through the front heel to return. Stay upright, front knee over your foot." },
-        { name: "Kettlebell swing", sets: 3, reps: 15, how: "Feet a little wider than hips, bell on the floor in front. Hinge, hike the bell back between your legs, then snap your hips forward so it floats to chest height. Your arms are ropes; the power comes from your hips. Learn the hip hinge first, and skip swings if you have back pain." },
-        { name: "Single-leg calf raise", sets: 2, reps: 15, how: "Each leg. Stand on one foot on a step, a hand on the wall for balance, heel hanging off. Rise as high as you can, pause, and lower slowly below the step. Strong calves help on climbs and protect the Achilles." },
+        { name: "Goblet squat", sets: 4, reps: 8, how: "6 to 8 reps. Hold the kettlebell by the horns against your chest, feet shoulder-width apart, toes turned out slightly. Sit down between your heels, chest up, until your thighs are at least level with the floor. Drive up through your whole foot. Knees follow the line of your toes." },
+        { name: "Kettlebell Romanian deadlift", sets: 4, reps: 8, how: "6 to 8 reps. Stand tall, bell in both hands in front of your thighs. With a soft bend in the knees, push your hips back and slide the bell down your legs, back flat. Stop when you feel a strong stretch in your hamstrings, usually just below the knee, then drive your hips forward to stand." },
+        { name: "Reverse lunge", sets: 3, reps: 6, how: "Each leg. Hold the bell at your chest. Step one foot back and lower until both knees are bent to about 90 degrees, back knee just above the floor. Push through the front heel to return. Stay upright, front knee over your foot." },
+        { name: "Single-leg calf raise", sets: 2, reps: 12, how: "Each leg. Stand on one foot on a step, holding the bell on the same side and a hand on the wall for balance, heel hanging off. Rise as high as you can, pause, and lower slowly below the step. Strong calves help on climbs and protect the Achilles." },
         { name: "Suitcase carry", sets: 2, seconds: 40, how: "Each side. Hold the bell in one hand by your side and walk tall for 40 seconds without leaning towards it. Swap hands. Trains the side of your core that keeps your hips steady on the saddle." },
       ],
     },
     "str-body-20": {
       name: "Bodyweight strength 20", type: "strength", minutes: 20, steps: [],
-      summary: "A no-equipment leg and core session for travel or busy weeks.",
-      purpose: "Single-leg work builds the strength and balance each leg needs on its own, which is how you pedal. Do the exercises in order with about 45 seconds' rest between sets.",
+      summary: "A no-equipment leg and core session: the foundation for heavier work, and handy when you travel.",
+      purpose: "Single-leg work builds the strength and balance each leg needs on its own, which is how you pedal. Higher reps with bodyweight teach the movements before the heavier kettlebell session later in the plan. Do the exercises in order with about 45 seconds' rest between sets.",
       exercises: [
         { name: "Step-up", sets: 3, reps: 10, how: "Each leg. Use a sturdy step, bench or chair, knee height or lower. Put your whole foot on it and press up through that heel until you stand tall, then lower slowly. Don't push off the back foot. Wear a rucksack with books to make it harder." },
         { name: "Single-leg Romanian deadlift", sets: 3, reps: 8, how: "Each leg. Stand on one leg, knee soft. Hinge forward, reaching your hands towards the floor as your free leg extends behind you, until your body is nearly level. Keep your hips square and back flat, then return. Touch a wall for balance at first." },
@@ -669,40 +706,40 @@
     low: {
       label: "4 to 5 hours a week", hours: [4, 5],
       weeks: weeks([
-        [null, "ftp-test-20", "str-core-15", "end-60",      null, "end-45",      "end-120"],
-        [null, "ss-3x10",     "str-core-15", "vo2-3030",    null, "end-45",      "end-120"],
-        [null, "ss-3x12",     "end-45",      "cad-drills",  null,          "str-legs-25", "long-120-tempo"],
-        [null, "sprint-8x15", "str-core-15", "rec-45*",     null,          "end-45",      "end-90"],
-        [null, "thr-4x8",     "end-45",      "climb-mix",   null,          "str-legs-25", "end-120"],
-        [null, "thr-3x12",    "end-45",      "vo2-4020",    null,          "str-body-20", "end-120"],
-        [null, "thr-2x20",    "str-core-15", "vo2-5x4",     null,          "end-45",      "end-120"],
-        [null, "vo2-5x3",     "str-core-15", "openers-45",  null,          "ftp-test-20", "end-45*"],
+        [null, "ftp-test-20", "str-core-15", "end-60",       null, "end-45",      "end-90"],
+        [null, "ss-3x10",     "str-core-15", "vo2-3030",     null, "end-45",      "end-105"],
+        [null, "ss-3x12",     "str-core-15", "cad-drills",   null, "str-body-20", "long-120-tempo"],
+        [null, "acc-60",      "str-core-15", "rec-45*",      null, "end-45",      "end-75"],
+        [null, "thr-4x8",     null,          "climb-seated", null, "str-legs-25", "end-120"],
+        [null, "thr-3x12",    "str-core-15", "vo2-4020",     null, "str-legs-25", "end-135"],
+        [null, "thr-2x20",    "str-core-15", "vo2-5x4",      null, "str-legs-25", "end-120"],
+        [null, "vo2-5x3",     "str-core-15", "openers-45",   null, "ftp-test-20", "end-45*"],
       ]),
     },
     mid: {
       label: "6 to 8 hours a week", hours: [6, 8],
       weeks: weeks([
-        [null, "ftp-test-20", "end-60",     "tempo-3x12",   "str-core-15", "end-90",      "end-150"],
-        [null, "ss-3x12",     "end-60",     "vo2-3030",     "str-core-15", "end-90",      "long-150-tempo"],
-        [null, "ss-2x20",     "cad-drills", "vo2-4020",     "str-legs-25", "end-90",      "long-180-tempo"],
-        [null, "cad-drills",  "rec-45*",    "sprint-8x15",  "str-core-15", "end-60",      "end-120"],
-        [null, "thr-4x8",     "end-60",     "climb-seated", "str-legs-25", "end-90",      "end-150"],
-        [null, "thr-3x12",    "end-75",     "vo2-5x4",      "str-body-20", "end-90",      "long-150-tempo"],
-        [null, "thr-ou-4x10", "end-75",     "vo2-4x5",      "str-core-15", "climb-mix",   "end-180"],
-        [null, "vo2-5x3",     "end-60*",    "openers-45",   null,          "ftp-test-20", "end-90"],
+        [null, "ftp-test-20", "end-60",      "tempo-3x12",   "str-core-15", "end-90",      "end-120"],
+        [null, "ss-3x12",     "end-60",      "vo2-3030",     "str-core-15", "end-90",      "long-150-tempo"],
+        [null, "ss-2x20",     "cad-drills",  "vo2-4020",     "str-body-20", "end-90",      "long-180-tempo"],
+        [null, "cad-drills",  "rec-45*",     "acc-60",       "str-core-15", "end-60",      "end-120"],
+        [null, "thr-4x8",     "end-60",      "climb-seated", "str-legs-25", "end-90",      "end-150"],
+        [null, "thr-3x12",    "end-60",      "vo2-5x4",      "str-legs-25", "end-75",      "long-180-tempo"],
+        [null, "thr-ou-4x10", "end-60",      "vo2-4x5",      "str-legs-25", "end-60",      "end-180"],
+        [null, "vo2-5x3",     "str-core-15", "openers-45",   null,          "ftp-test-20", "end-90"],
       ]),
     },
     high: {
       label: "9 to 11 hours a week", hours: [9, 11],
       weeks: weeks([
-        [null, "ftp-test-20", "end-90",     "tempo-2x20",   "str-core-15", "long-150-tempo", "end-210"],
-        [null, "ss-3x12",     "end-90",     "vo2-3030",     "str-core-15", "long-150-tempo", "end-210"],
-        [null, "ss-3x15",     "cad-drills", "vo2-4020",     "str-legs-25", "long-180-tempo", "end-210"],
-        [null, "cad-drills",  "rec-45*",    "sprint-8x15",  "str-core-15", "end-90",         "end-150"],
-        [null, "thr-3x12",    "end-90",     "climb-seated", "str-legs-25", "long-150-tempo", "end-210"],
-        [null, "thr-2x20",    "end-90",     "vo2-5x4",      "str-body-20", "long-180-tempo", "end-210"],
-        [null, "thr-ou-4x10", "end-90",     "vo2-4x5",      "str-core-15", "long-180-tempo", "end-210"],
-        [null, "vo2-5x3",     "end-60",     "openers-45",   null,          "ftp-test-20",    "end-120"],
+        [null, "ftp-test-20", "end-90",      "tempo-2x20",   "str-core-15", "long-150-tempo", "end-180"],
+        [null, "ss-3x12",     "end-90",      "vo2-3030",     "str-core-15", "long-150-tempo", "end-210"],
+        [null, "ss-3x15",     "cad-drills",  "vo2-4020",     "str-body-20", "long-180-tempo", "end-240"],
+        [null, "cad-drills",  "rec-45*",     "acc-60",       "str-core-15", "end-90",         "end-150"],
+        [null, "thr-3x12",    "end-90",      "climb-seated", "str-legs-25", "long-150-tempo", "end-210"],
+        [null, "thr-2x20",    "end-60",      "vo2-5x4",      "str-legs-25", "long-180-tempo", "end-240"],
+        [null, "thr-ou-4x10", "end-90",      "vo2-4x5",      "str-legs-25", "long-180-tempo", "end-210"],
+        [null, "vo2-5x3",     "str-core-15", "openers-45",   null,          "ftp-test-20",    "end-120"],
       ]),
     },
   };
@@ -725,7 +762,7 @@
         { steps: [
           "Ride 15 minutes easy, building gently to a steady endurance pace.",
           "Do three 1-minute efforts at a high cadence, around 100 to 110 rpm, with a minute easy after each.",
-          "Ride 5 minutes hard: strong, but not flat out. This takes the edge off your freshest sprint energy, so the 20 minutes that follow reflect your aerobic power.",
+          "Ride 5 minutes hard: strong, but not flat out. It opens up your legs and lungs, so the 20 minutes start from a proper warm-up rather than a cold one.",
           "Spin easy for 10 minutes and let your breathing settle.",
           "Ride 20 minutes as hard as you can hold evenly. Start a touch below what you think you can do, settle in after 5 minutes, and push the last 5 if you have anything left.",
           "Cool down for 10 minutes.",
@@ -777,7 +814,7 @@
           { h: "After the test" },
           { p: "Enter your new FTP, or your threshold heart rate if you ride by heart rate, here and in your head unit, and your zones update. Riding by feel? Note your time on the test road instead. If threshold work feels impossible in the first couple of weeks, your number may be a little high: lower it by 3 to 5% and carry on. The 5-minute effort before the test is deliberately not all-out, so 0.95 can read slightly high." },
           { h: "Which plan is yours" },
-          { p: "Pick the plan closest to what you've actually averaged over the last 4 to 6 weeks, at most about an hour a week more, and take the lower one if you're between two. Week 1 starts at full volume, and a sudden jump in hours is how most overuse problems begin. If even the low plan is a big step up, build towards four hours a week first." },
+          { p: "Pick the plan closest to what you've actually averaged over the last 4 to 6 weeks, at most about an hour a week more, and take the lower one if you're between two. Week 1 starts close to full volume, and a sudden jump in hours is how most overuse problems begin. If even the low plan is a big step up, build towards four hours a week first." },
           { sam: "Before the test, jot down the time, the fan setting, what you ate and your tyre pressure. In week 8 you'll want to copy all of it." },
         ] },
       ],
@@ -795,9 +832,9 @@
         { h: "The engine you're building" },
         { p: "Cycling is an aerobic sport. Any effort longer than a couple of minutes is powered mostly by your aerobic system, which uses oxygen to turn fat and carbohydrate into energy. The bigger that system, the faster you can ride before you tire." },
         { h: "About 80% easy, 20% hard" },
-        { p: "Sports scientist Stephen Seiler studied how the world's best endurance athletes train: rowers, runners, cross-country skiers and cyclists. Across sports he found a similar pattern. Roughly 80% of their training was at low intensity and about 20% was hard." },
+        { p: "Sports scientist Stephen Seiler studied how the world's best endurance athletes train: rowers, runners, cross-country skiers and cyclists. Across sports he found a similar pattern. Roughly 80% of their sessions were easy and about 20% were hard. Counted by time, the easy share was higher still, often around 90%." },
         { p: "Amateurs often do the opposite. Most of their rides drift into the middle: a bit too hard to recover from, not hard enough to push the top end. Coaches call this the grey zone. It feels productive because it hurts a little. It leaves you tired with little to show for it." },
-        { p: "This course follows the 80/20 pattern by time. Around four-fifths of your riding minutes sit below 76% of FTP, counting the easy rides, warm-ups and recoveries between intervals. The hard sessions are properly hard, and the rest is genuinely easy." },
+        { p: "This course is built for riders with a few hours a week, so the hard work takes a bigger share than in an elite programme, and it uses sweet spot and tempo on purpose: they give a lot of training for the time. Even so, around four-fifths of your riding minutes sit below 76% of FTP, counting the easy rides, warm-ups and recoveries between intervals. The difference from the grey zone is control: the harder work comes in measured doses on set days, and the rest is genuinely easy." },
         { sam: "Ride your easy days so easy it feels almost silly. That's what earns you the right to go hard on the hard days." },
         { h: "Easy means full sentences" },
         { list: [
@@ -840,7 +877,7 @@
         ] },
         { more: "Go deeper: a real week, and short on time", body: [
           { h: "What a week looks like" },
-          { p: "Take the mid plan in week 2. Tuesday's sweet spot session has 36 minutes of real work inside a 68-minute ride. Thursday's 30/30s add 10 minutes of hard efforts. Sunday's long ride has three 12-minute tempo blocks. Everything else, including the warm-ups, the recoveries and two full rides, is easy. Add it up and roughly four-fifths of the week sits below 76% of FTP." },
+          { p: "Take the mid plan in week 2. Tuesday's sweet spot session has 36 minutes of real work inside a 71-minute ride. Thursday's 30/30s add 10 minutes of hard efforts. Sunday's long ride has three 12-minute tempo blocks. Everything else, including the warm-ups, the recoveries and two full rides, is easy. Add it up and roughly four-fifths of the week sits below 76% of FTP." },
           { p: "That's the shape to keep in your head: two or three focused sessions, with easy riding around and between them. When people say they 'trained hard all week', they usually mean they rode medium every day." },
           { h: "If you're short of time" },
           { p: "Riders with limited time often worry that easy riding is wasted. On four or five hours a week, it isn't. The low plan still has two harder sessions most weeks, and the easy rides around them are what let you absorb those sessions and come back for more." },
@@ -849,7 +886,7 @@
       ],
       takeaways: [
         "Easy riding builds mitochondria, capillaries and a stronger heart.",
-        "Aim for roughly 80% of your riding time at low intensity and 20% hard.",
+        "Keep around four-fifths of your riding time easy, with the hard work in measured doses.",
         "Avoid the grey zone: easy days easy, hard days hard.",
         "If you can't talk in full sentences, it isn't an endurance ride.",
       ],
@@ -1048,7 +1085,7 @@
           { h: "A three-hour ride, start to finish" },
           { steps: [
             "Two and a half hours before: a big bowl of porridge with a banana and honey, a coffee and a glass of water.",
-            "On the bike: two bottles of sports drink (about 70 g) and a café or shop stop to refill one, plus two bars and two gels in your pockets (about 100 to 110 g). That's 170 to 180 g, or about 60 g an hour.",
+            "On the bike: two bottles of sports drink (about 70 g), plus two bars and two gels in your pockets (about 100 to 110 g). That's 170 to 180 g, or about 60 g an hour. Refill with water at a café or shop stop.",
             "From 30 minutes in: half a bar or a gel every 20 to 30 minutes, with a few mouthfuls of drink.",
             "Last hour: switch to gels and drink if chewing gets hard. Keep going right to the end.",
             "Within a couple of hours of finishing: a proper meal with carbohydrate and protein, and a big glass of water.",
@@ -1081,14 +1118,14 @@
         { p: "On a climb, gravity is the main force you're fighting, so power-to-weight ratio matters most. It's your power divided by your weight, in watts per kilogram (W/kg). A 75 kg rider with an FTP of 225 watts has 3.0 W/kg." },
         { h: "Pacing is free speed" },
         { p: "Most amateurs lose time on climbs by going too hard at the bottom. Riding above threshold burns through a small reserve of anaerobic energy. Once it's gone, you slow sharply and take a long time to recover. Even pacing is almost always faster." },
-        { p: "How hard to go depends on how long you'll be climbing. As a rough guide, to ride a climb fast and still finish it strongly:" },
+        { p: "How hard to go depends on how long you'll be climbing. As a rough guide, if you're racing a climb and pacing it evenly:" },
         { list: [
-          "**Under 5 minutes:** above threshold, 105 to 120% of FTP. You'll be over the top before it catches up with you.",
-          "**5 to 20 minutes:** around threshold, 95 to 105%.",
-          "**20 to 60 minutes:** sweet spot to just under threshold, 88 to 95%.",
-          "**Over an hour, or in the middle of a long day:** endurance to tempo, 70 to 85%.",
+          "**Under 5 minutes:** well above threshold, 110 to 125% of FTP. You'll be over the top before it catches up with you.",
+          "**5 to 20 minutes:** at or above threshold, 100 to 115%.",
+          "**20 to 60 minutes:** around threshold, 95 to 105%.",
+          "**Over an hour:** sweet spot, 85 to 95%.",
         ] },
-        { p: "Those numbers are for racing a climb. On a sportive with lots of climbing, ride every climb at tempo or below so you still have legs for the last one." },
+        { p: "Those numbers are for racing a climb on fresh legs. On a sportive or a long day with lots of climbing, ride every climb at tempo or below, 75 to 85%, so you still have legs for the last one." },
         { sam: "Ride the first third of a climb like a coward and the last third like a hero. That's how you pass people near the top." },
         { h: "Pacing without a power meter" },
         { list: [
@@ -1114,7 +1151,7 @@
             "**Let the bike rock gently under you**, with your hips over the pedals rather than pushed back.",
           ] },
           { h: "Your climbing sessions" },
-          { p: "Two sessions train this. **Seated climbing** holds sweet spot at 60 to 70 rpm for 12 minutes at a time, building strength and patience. **Climbing mix** holds just over 90% of FTP seated, with short standing surges every couple of minutes, which is what real climbs ask of you: a steeper ramp, a hairpin, a rider to pass." },
+          { p: "Two sessions train this. **Seated climbing** holds sweet spot at 60 to 70 rpm for 12 minutes at a time, building strength and patience. **Climbing mix** holds just over 90% of FTP seated, with short standing surges every couple of minutes, which is what real climbs ask of you: a steeper ramp, a hairpin, a rider to pass. Seated climbing is in your plan in week 5; Climbing mix is in the workout library, ready to swap in for a sweet spot session." },
           { p: "Outdoors, ride them on a long, steady climb if you have one. No big hills nearby? Use a long drag, a steady headwind or the trainer. Indoors, raise the front wheel 5 to 10 cm to mimic the position." },
         ] },
         { more: "Go deeper: flat places, mountains and groups", body: [
@@ -1139,11 +1176,11 @@
         { h: "Why cyclists need strength work" },
         { p: "Cycling is great for your heart and gentle on your joints. It also works your muscles through a small range of movement, in one position, with no impact. Over the years that leaves gaps: weak glutes and core, tight hips, and bones that get little loading, which matters more as we get older." },
         { h: "The sessions in your plan" },
-        { p: "Your plan includes three short sessions you can do at home, with your bodyweight or a single kettlebell. One is scheduled most weeks; add Core 15 on another easy day if you have time." },
+        { p: "Your plan includes three short sessions you can do at home, with your bodyweight or a single kettlebell. The plans schedule one or two a week; add Core 15 on another easy day if you have time." },
         { list: [
           "**Core 15:** a circuit for the trunk and hips. It keeps you stable on the bike and is light enough for any week.",
-          "**Kettlebell legs 25:** squats, hinges and single-leg work for the muscles that drive the pedals.",
-          "**Bodyweight strength 20:** a no-equipment session for travel or busy weeks.",
+          "**Kettlebell legs 25:** heavier squats, hinges and lunges, 4 sets of 6 to 8, for the muscles that drive the pedals. It comes in weeks 5 to 7.",
+          "**Bodyweight strength 20:** a no-equipment session that teaches the movements in week 3, and handy when you travel.",
         ] },
         { h: "Form first, then add load slowly" },
         { steps: [
@@ -1151,7 +1188,7 @@
           "**Leave a couple of reps in the tank.** Finish each set feeling you could do two more with good form.",
           "**Progress slowly.** When a set feels easy, add a couple of reps, slow the lowering phase, or move up a kettlebell size.",
           "**Place it well.** Do strength on easy days or after an easy ride, not the day before a hard interval session. Expect some soreness in the first two weeks; it fades.",
-          "**Ease off in the taper.** The low plan keeps Core 15 in week 8; the mid and high plans drop strength that week.",
+          "**Ease off in the taper.** Every plan keeps a light Core 15 in week 8 and drops the leg work.",
         ] },
         { sam: "Twenty minutes in your living room, once or twice a week. Your back will thank you three hours into a long ride." },
         { h: "Staying injury-free" },
@@ -1163,7 +1200,7 @@
           { h: "What the research shows" },
           { p: "Strength training fills those gaps. In trained cyclists, adding heavy strength work alongside riding has been shown to improve pedalling efficiency and sprint power without adding bulk. It also helps you hold your position on long rides, protects your back and knees, and slows the loss of muscle and bone that comes with age. The short sessions here build robustness and a base; the bigger performance gains come from the heavier lifting described below." },
           { h: "Fitting it into your week" },
-          { p: "The plans put strength on days without intervals: Friday on the mid and high plans, and midweek on the low plan, which moves its leg sessions to Saturday so they never land the day before intervals. If that doesn't suit you, move it, but keep two rules. Avoid leg strength the day before a key interval session; before a long ride it's fine if you kept two reps in reserve. And never let strength work push out sleep." },
+          { p: "The plans put strength on days without intervals: Friday on the mid and high plans; on the low plan, Core 15 midweek and the leg sessions on Saturday, so they never land the day before intervals. If that doesn't suit you, move it, but keep two rules. Avoid leg strength the day before a key interval session; before a long ride it's fine if you kept two reps in reserve. And never let strength work push out sleep." },
           { p: "Warm up for 5 minutes first: march on the spot, do some bodyweight squats, swing your legs and circle your arms. If you've just come in from an easy ride, you're already warm." },
           { h: "Bones and impact" },
           { p: "Cycling puts very little load through your skeleton. That's kind to joints, but bones need loading to stay strong. Strength work helps, and so does some impact, such as brisk walking, skipping or short jumps if your joints allow. Triathletes get some of this from running; pure cyclists need to add it." },
@@ -1203,10 +1240,10 @@
         { h: "What a taper does" },
         { p: "A taper is a short spell of lighter training before a test or an event. Fatigue fades faster than fitness, so a well-timed easy period lets the fitness you've built finally show." },
         { h: "Your week 8" },
-        { p: "Your riding drops by about half compared with week 7, and the days before the test are the lightest of the course." },
+        { p: "Your riding drops by roughly 40 to 55% compared with week 7, and the days before the test are the lightest of the course." },
         { list: [
           "**Tuesday:** short VO2 max efforts. Hard, but the session is brief.",
-          "**Midweek:** an easy ride or a short core session, depending on your plan.",
+          "**Wednesday:** a light Core 15 session to keep the habit, no riding.",
           "**Thursday:** openers, an easy ride with three 1-minute efforts to wake the legs up.",
           "**Friday:** rest.",
           "**Saturday:** the retest.",
