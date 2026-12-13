@@ -339,6 +339,16 @@
     S.signup = { ...doc, sent: (S.signup && S.signup.sent) || [] };
     save();
     const sent = [];
+    if (SIGNUP_ENDPOINT) {
+      // A real form post in a new tab, as Buttondown's own embed does: its spam check may ask for a captcha, which a background request would lose.
+      // Must run before any await, while the click still counts as the rider's, or the tab is blocked.
+      const f = document.createElement('form');
+      Object.assign(f, { method: 'post', action: SIGNUP_ENDPOINT, target: '_blank', hidden: true });
+      Object.entries({ email, tag: source === 'premium' ? 'premium-waitlist' : 'free-course', metadata__plan: plan, metadata__mode: mode, metadata__news: news ? 'yes' : 'no' })
+        .forEach(([name, value]) => f.append(Object.assign(document.createElement('input'), { type: 'hidden', name, value })));
+      document.body.append(f); f.submit(); f.remove();
+      sent.push('buttondown');
+    }
     try {
       if (window.claude && typeof window.claude.use === 'function') {
         const [db, user] = await within(Promise.all([window.claude.use('db'), window.claude.use('user')]));
@@ -352,14 +362,6 @@
         }
       }
     } catch { /* no db here, or it said no: the email stays in this browser only */ }
-    if (SIGNUP_ENDPOINT) {
-      try {
-        const body = new URLSearchParams({ email, tag: source === 'premium' ? 'premium-waitlist' : 'free-course', metadata__plan: plan, metadata__mode: mode, metadata__news: news ? 'yes' : 'no' });
-        // no-cors: a plain form post, as Buttondown's own embed does; the answer is opaque, so a sent request counts.
-        await within(fetch(SIGNUP_ENDPOINT, { method: 'POST', mode: 'no-cors', body }));
-        sent.push('buttondown');
-      } catch { /* offline or refused: kept locally */ }
-    }
     S.signup.sent = [...new Set([...S.signup.sent, ...sent])];
     save();
     return sent;
@@ -599,7 +601,7 @@
       save();
       saveSignup({ email, source: 'free', plan: p, mode: m, news: $('#news', root).checked }); // in the background: the plan opens now
       location.hash = `#week-${currentWeek()}`;
-      toast('You\'re in. Your plan is ready.');
+      toast(LIVE ? 'You\'re in. Confirm your email in the tab that opened.' : 'You\'re in. Your plan is ready.');
     });
   }
 
@@ -1147,7 +1149,7 @@
         save();
         saveSignup({ email, source: 'premium', plan: planKey(), mode: mode(), news: !!(S.signup && S.signup.news) }); // in the background
         render(true);
-        toast(LIVE ? 'You\'re on the list.' : 'You\'re in. The premium preview is on in this browser.');
+        toast(LIVE ? 'You\'re on the list. Confirm in the tab that opened.' : 'You\'re in. The premium preview is on in this browser.');
       });
     }
     const exId = exampleId();
