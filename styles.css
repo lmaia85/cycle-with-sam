@@ -142,14 +142,14 @@ main { outline: none; min-height: 70vh; }
 .field-group { border: 0; margin: 0 0 48px; padding: 0; min-width: 0; }
 .field-group > legend, .field-label { font-family: var(--display); font-weight: 600; font-size: 1.35rem; margin-bottom: 6px; padding: 0; }
 .field-help { color: var(--ink-2); font-size: 0.92rem; margin-bottom: 16px; max-width: 60ch; }
-.plan-opts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0; border: 1px solid var(--rule-2); }
-.plan-opt { position: relative; display: block; cursor: pointer; padding: 20px; min-height: 44px; border-radius: 20px; }
-.plan-opt + .plan-opt { border-left: 1px solid var(--rule-2); }
+.plan-opts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+.plan-opt { position: relative; display: block; cursor: pointer; padding: 20px; min-height: 44px; border: 1px solid var(--rule-2); border-radius: 20px; transition: border-color .2s var(--ease), background-color .2s var(--ease); }
+.plan-opt:hover { border-color: var(--ink-3); }
 .plan-opt input { position: absolute; opacity: 0; inset: 0; cursor: pointer; }
 .plan-opt .po-name { font-family: var(--display); font-weight: 600; font-size: 1.25rem; display: block; }
 .plan-opt .po-hours { display: block; margin-top: 6px; color: var(--ink-2); font-size: 0.9rem; }
 .plan-opt .po-meta { display: block; margin-top: 14px; color: var(--ink-3); font-size: 0.82rem; }
-.plan-opt:has(input:checked) { background: var(--ink); color: var(--paper); }
+.plan-opt:has(input:checked) { background: var(--ink); color: var(--paper); border-color: var(--ink); }
 .plan-opt:has(input:checked) .po-hours, .plan-opt:has(input:checked) .po-meta { color: color-mix(in srgb, var(--paper) 78%, transparent); }
 .plan-opt:has(input:focus-visible) { outline: 2px solid var(--red); outline-offset: 2px; }
 .plan-opt:has(input:disabled) { opacity: .4; cursor: not-allowed; }
@@ -553,7 +553,6 @@ main { outline: none; min-height: 70vh; }
   .week-head .wh-note { margin-top: 14px; }
   .wo-when { text-align: left; margin-top: 14px; align-items: flex-start; justify-self: start; }
   .plan-opts { grid-template-columns: 1fr; }
-  .plan-opt + .plan-opt { border-left: 0; border-top: 1px solid var(--rule-2); }
   .setup-aside { margin-top: 32px; }
   .weeks a { padding: 10px 0 12px; align-items: center; min-height: 56px; }
   .weeks .wp, .weeks .wd { display: none; }
@@ -643,8 +642,8 @@ main { outline: none; min-height: 70vh; }
 
 /* Rest-day picker: five weekday cells in one row, phone included */
 .plan-opts.rest-opts { grid-template-columns: repeat(5, 1fr); }
-.rest-opts .plan-opt { padding: 14px 4px; text-align: center; }
-.rest-opts .plan-opt + .plan-opt { border-left: 1px solid var(--rule-2); border-top: 0; }
+.rest-opts { gap: 8px; }
+.rest-opts .plan-opt { padding: 14px 4px; text-align: center; border-radius: 999px; }
 
 /* Premium: works-with list and the platform dropdown */
 .sec h3.h-sm { margin: 8px 0 0; }
