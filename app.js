@@ -8,14 +8,14 @@
   };
   // The public site (data-live on <html>) has no demo unlock: premium is a waitlist until payment exists.
   const LIVE = document.documentElement.hasAttribute('data-live');
-  // Buttondown's public embed form: the public site only, so test sign-ups in the artifact stay out of the list.
+  // Brevo's form: the public site only, so test sign-ups in the artifact stay out of the list.
   // Stripe Payment Links (€19, paid once). Live stays empty until Stripe is activated for real payments: the live site keeps the waiting list till then.
   const CHECKOUT = { live: 'https://buy.stripe.com/5kQ14peBW2wie6m9mPeME00', test: 'https://buy.stripe.com/test_00wcN7crM4fz6Yc3Ks3Nm02' };
   const ON_LIVE_HOST = location.hostname === 'train.fuelfinder.fit';
   const CHECKOUT_URL = LIVE ? (ON_LIVE_HOST ? CHECKOUT.live : CHECKOUT.test) : '';
   // shortcut: the session id from Stripe's return address isn't checked with Stripe (no server), so like the rest of premium this is honour-system in the browser; add a small server check if people start faking it.
   const okPurchase = (id) => /^cs_(live|test)_[A-Za-z0-9]+$/.test(id || '') && !(ON_LIVE_HOST && !id.startsWith('cs_live_'));
-  const SIGNUP_ENDPOINT = LIVE ? 'https://buttondown.com/api/emails/embed-subscribe/cyclewithsam' : '';
+  const SIGNUP_ENDPOINT = LIVE ? 'https://0fbd131e.sibforms.com/serve/MUIFAElaLlogJ4QuHias0w97xVa9SotFLfia2D-IcLr78rNMqHiTu9J2y0CIQZcbfUPUiLeRkVdkD-JGqIYBgqYD-vqlqXzz0AwRl4rFDw9gFB-owSfiGi-F88rNaYqF2nS7ll0gw3IVbWOzJ0khKZ0Cl3KctwFpPiWp67H3S13Y-60SgcKUSDsQfGJfZpePbuh4g5RWDCuuVHS42A==?isAjax=1' : ''; // Brevo form: adds the rider to list #3, whose automation sends the welcome email
   const E = window.Exports;
   const DAY = 86400000;
   let C; // the course
@@ -371,14 +371,11 @@
     save();
     const sent = [];
     if (SIGNUP_ENDPOINT) {
-      // A real form post in a new tab, as Buttondown's own embed does: its spam check may ask for a captcha, which a background request would lose.
-      // Must run before any await, while the click still counts as the rider's, or the tab is blocked.
-      const f = document.createElement('form');
-      Object.assign(f, { method: 'post', action: SIGNUP_ENDPOINT, target: '_blank', hidden: true });
-      Object.entries({ email, tag: source === 'premium' ? 'premium-waitlist' : 'free-course', metadata__plan: plan, metadata__mode: mode, metadata__news: news ? 'yes' : 'no', metadata__start: S.start || '', metadata__rest: S.rest || 'Mon', metadata__link: planLink() })
-        .forEach(([name, value]) => f.append(Object.assign(document.createElement('input'), { type: 'hidden', name, value })));
-      document.body.append(f); f.submit(); f.remove();
-      sent.push('buttondown');
+      try {
+        const body = new URLSearchParams({ EMAIL: email, PLAN: plan, MODE: mode, NEWS: news ? 'yes' : 'no', REST: S.rest || 'Mon', LINK: planLink(), email_address_check: '', locale: 'en' });
+        const r = await within(fetch(SIGNUP_ENDPOINT, { method: 'POST', body }));
+        if (r.ok && (await r.json()).success) sent.push('brevo');
+      } catch { /* offline or refused: the email stays in this browser */ }
     }
     try {
       if (window.claude && typeof window.claude.use === 'function') {
@@ -641,7 +638,7 @@
       save();
       saveSignup({ email, source: 'free', plan: p, mode: m, news: $('#news', root).checked }); // in the background: the plan opens now
       location.hash = `#week-${currentWeek()}`;
-      toast(LIVE ? 'You\'re in. Confirm your email in the tab that opened.' : 'You\'re in. Your plan is ready.');
+      toast(LIVE ? 'You\'re in. Your plan is ready, and week 1 is on its way to your inbox.' : 'You\'re in. Your plan is ready.');
     });
   }
 
@@ -1183,7 +1180,7 @@
         save();
         saveSignup({ email, source: 'premium', plan: planKey(), mode: mode(), news: !!(S.signup && S.signup.news) }); // in the background
         render(true);
-        toast(LIVE ? 'You\'re on the list. Confirm in the tab that opened.' : 'You\'re in. The premium preview is on in this browser.');
+        toast(LIVE ? 'You\'re on the list. We\'ll email you.' : 'You\'re in. The premium preview is on in this browser.');
       });
     }
     const msg = $('#bulkMsg', root), wk = Math.min(S.lastWeek || currentWeek(), plan().weeks.length);
@@ -1203,11 +1200,11 @@
       <p>Your plan, numbers, start date, test results and ticked sessions are saved in your browser, on your phone or computer. They never reach us. Clearing your browser data deletes them.</p>
       <p>Your plan link carries your plan, numbers and start date in the address, so it opens your plan on any device. It doesn't carry your email. Anyone you send it to sees those numbers.</p>
       <h2>Your email</h2>
-      <p>When you sign up, your email goes to Buttondown, the service that sends our emails. With it we keep your plan, how you ride (power, heart rate or feel), your start date, your plan link and whether you ticked the box for news.</p>
+      <p>When you sign up, your email goes to Brevo, the service that sends our emails. With it we keep your plan, how you ride (power, heart rate or feel), your start date, your plan link and whether you ticked the box for news.</p>
       <p>We use it to send you the course emails. We send news about new plans and offers only if you ticked the box. If you joined the premium waiting list, we email you when it goes on sale. We never sell or share your email.</p>
       <p>Every email has an unsubscribe link. To have everything deleted, reply to any of our emails and ask.</p>
       <h2>The services this site uses</h2>
-      <p>The site is hosted on GitHub Pages, which, like any web host, sees your IP address when you visit. Device files are built in your browser using a code library from the jsDelivr network, loaded only when you download one. Emails go through Buttondown. Each has its own privacy policy.</p>
+      <p>The site is hosted on GitHub Pages, which, like any web host, sees your IP address when you visit. Device files are built in your browser using a code library from the jsDelivr network, loaded only when you download one. Emails go through Brevo. Each has its own privacy policy.</p>
       <p>No analytics, no ad trackers, no cookies.</p>
       <p class="muted">Updated 13 December 2026.</p>
     </article></div>`;
