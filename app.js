@@ -10,7 +10,7 @@
   const LIVE = document.documentElement.hasAttribute('data-live');
   // Buttondown's public embed form: the public site only, so test sign-ups in the artifact stay out of the list.
   // Stripe Payment Links (€19, paid once). Live stays empty until Stripe is activated for real payments: the live site keeps the waiting list till then.
-  const CHECKOUT = { live: '', test: 'https://buy.stripe.com/test_00wcN7crM4fz6Yc3Ks3Nm02' };
+  const CHECKOUT = { live: 'https://buy.stripe.com/5kQ14peBW2wie6m9mPeME00', test: 'https://buy.stripe.com/test_00wcN7crM4fz6Yc3Ks3Nm02' };
   const ON_LIVE_HOST = location.hostname === 'train.fuelfinder.fit';
   const CHECKOUT_URL = LIVE ? (ON_LIVE_HOST ? CHECKOUT.live : CHECKOUT.test) : '';
   // shortcut: the session id from Stripe's return address isn't checked with Stripe (no server), so like the rest of premium this is honour-system in the browser; add a small server check if people start faking it.
