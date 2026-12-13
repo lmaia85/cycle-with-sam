@@ -491,7 +491,7 @@
     </div></section>
 
     <section class="sec" id="options"><div class="wrap">
-      <div class="sec-stack"><h2 class="h-md">Free or premium</h2><p>The same course. Premium puts every session on your device.</p></div>
+      <div class="sec-stack"><h2 class="h-md">Free or premium</h2><p>The same course. Premium sends every session to intervals.icu or TrainingPeaks, and on to whatever you ride with.</p></div>
       <table class="cmp">
         <thead><tr><td></td><th scope="col">Free</th><th scope="col">Premium</th></tr></thead>
         <tbody>
@@ -502,7 +502,7 @@
           ${row('Whole plan as a calendar, any week in one download')}
           ${row('Direct sync to Garmin Connect and TrainingPeaks', '<span class="soon">Coming soon</span>')}
         </tbody>
-        <tfoot><tr><th scope="row">Price</th><td>Free with your email</td><td>€19, paid once<br><span class="muted">€12 founding price</span></td></tr></tfoot>
+        <tfoot><tr><th scope="row">Price</th><td>Free with your email</td><td>€19 + VAT, paid once<br><span class="muted">€12 + VAT founding price</span></td></tr></tfoot>
       </table>
       <div class="cmp-go"><a class="btn btn-primary" href="#setup">Start free ${icon('right')}</a><a class="btn btn-ink" href="#premium">See premium</a></div>
     </div></section>`;
@@ -1075,37 +1075,34 @@
   // The premium example: the over-unders if the course has them, else the first interval session with repeats.
   // Loading steps per platform: shown only with premium on, one platform at a time.
   const PLATFORMS = [
+    { id: 'icu', name: 'intervals.icu', files: '.FIT .ZWO .MRC .ERG', main: true, use: 'Free. Import the files once; it sends the next seven days on to Garmin, Wahoo, COROS or Zwift', body: `<ol>
+            <li>Open your workout library and make a folder for the course.</li>
+            <li>Import the files into it (several at once is fine), then drag sessions onto your calendar.</li>
+            <li>In Settings, connect your Garmin, Wahoo, COROS or Zwift account and turn on uploading planned workouts. The next seven days go out on their own and update when you move a session.</li></ol>` },
+    { id: 'tp', name: 'TrainingPeaks', files: '.ZWO', main: true, use: 'Import the .ZWO files; it syncs them on to Garmin, Wahoo, Zwift and more. Planning ahead needs TrainingPeaks Premium: a free account sends one day at a time', body: `<ol>
+            <li>In the Workout Library, use the menu next to a folder and choose Import Workout.</li>
+            <li>Select the .ZWO files. .ZWO is the only format TrainingPeaks imports there.</li>
+            <li>Drag a session onto your calendar.</li>
+            <li>In Settings, Apps &amp; Devices, connect your device and turn on planned workout sync.</li></ol>
+            <p>A free TrainingPeaks account can't put workouts on future dates: you'd add each session on the day. Premium (or its free trial) plans the whole block.</p>
+            <p>Ramps become small steps on import. Direct sync from this course to TrainingPeaks: <span class="soon">Coming soon</span></p>` },
     { id: 'garmin', name: 'Garmin Edge', files: '.FIT', use: 'Copy over USB; it shows under Training, Workouts', body: `<ol>
             <li>Connect the Edge to your computer with its USB cable.</li>
             <li>Copy the .FIT file into the <code>Garmin/NewFiles</code> folder.</li>
             <li>Eject and unplug. The Edge files it on restart; find it under Training, Workouts.</li></ol>
             <p>On a Mac, newer Edge models connect as MTP devices and don't show up in Finder. A free MTP app such as OpenMTP gets you to the folder.</p>` },
-    { id: 'icu', name: 'intervals.icu', files: '.FIT .ZWO .MRC .ERG', use: 'Import, then it sends the next seven days to Garmin Connect and on to any Garmin', body: `<ol>
-            <li>Open your workout library and make a folder for the course.</li>
-            <li>Import the files into it (several at once is fine), then drag sessions onto your calendar.</li>
-            <li>To get them on a Garmin: Settings, Garmin, tick "Upload planned workouts". The next seven days sync to Garmin Connect and on to your device.</li></ol>` },
     { id: 'zwift', name: 'Zwift', files: '.ZWO', use: 'Custom Workouts, synced across your devices', body: `<ol>
             <li>On a Mac or PC, open <code>Documents/Zwift/Workouts/</code> and the folder named with your Zwift ID (all digits).</li>
             <li>Copy the .ZWO files in.</li>
             <li>In Zwift, choose Workouts, then Custom Workouts.</li></ol>
             <p>On Windows, the Zwift icon in the taskbar tray opens the right folder; newer installs may keep it under <code>AppData\\Local\\Zwift</code>. Files added on a computer sync to Zwift on your other devices.</p>` },
-    { id: 'tp', name: 'TrainingPeaks', files: '.ZWO', use: 'Import into the Workout Library, drag onto your calendar', body: `<ol>
-            <li>In the Workout Library, use the menu next to a folder and choose Import Workout.</li>
-            <li>Select the .ZWO files. .ZWO is the only format TrainingPeaks imports there.</li>
-            <li>Drag a session onto your calendar.</li></ol>
-            <p>Ramps become small steps on import. Direct sync from this course to TrainingPeaks: <span class="soon">Coming soon</span></p>` },
     { id: 'trainerroad', name: 'TrainerRoad', files: '.MRC .ERG', use: 'Workout Creator', body: `<ol>
             <li>Open Workout Creator.</li>
             <li>Drop the .MRC or .ERG file onto the workout list and name it.</li></ol>` },
     { id: 'rouvy', name: 'Rouvy', files: '.ZWO .MRC .ERG', use: 'Workouts section', body: `<ol>
             <li>Import the file in Rouvy's workouts section. .ZWO keeps cadence targets; .MRC and .ERG carry power only.</li></ol>` },
   ];
-  const NOT_YET = [
-    ['Wahoo ELEMNT and SYSTM', 'No workout-file import we could confirm. Riding a Wahoo KICKR? Use the sessions in Zwift, TrainerRoad or Rouvy.'],
-    ['Hammerhead Karoo, COROS, Polar, Suunto, Apple Watch', 'Not tested, so we won\'t say they work.'],
-    ['One-tap sync to Garmin Connect or TrainingPeaks', 'Coming soon. Today it\'s the file, or intervals.icu\'s Garmin upload.'],
-  ];
-  const pfId = () => (PLATFORMS.some((x) => x.id === S.platform) ? S.platform : 'garmin');
+  const pfId = () => (PLATFORMS.some((x) => x.id === S.platform) ? S.platform : 'icu');
 
   function viewPremium() {
     const wk = Math.min(S.lastWeek || currentWeek(), plan().weeks.length);
@@ -1113,7 +1110,7 @@
     return `<div class="wrap">
       <header class="page-head">
         <h1 class="h-lg prem-h">Every session, on the device you ride with</h1>
-        <p class="lede" style="margin-top:18px">Files for your bike computer, trainer app and calendar, built for your numbers.</p>
+        <p class="lede" style="margin-top:18px">Into intervals.icu or TrainingPeaks, and from there to your bike computer, watch or trainer app. Built for your numbers.</p>
       </header>
 
       <section class="prem-bulk">
@@ -1128,9 +1125,9 @@
         <div class="prem-join">
           ${S.purchase ? `<div class="row"><p>Premium is yours: every session, on any device. Paid once, nothing more to pay. Your plan link carries it to your other devices.</p></div>`
           : isPremium() ? `<div class="row"><p>Preview is on in this browser. Nothing was bought: premium isn't on sale yet.</p><button class="btn btn-line btn-sm" type="button" id="premOff">Turn preview off</button></div>`
-          : CHECKOUT_URL ? `<div class="row"><p>€19, paid once, no subscription. Have a founding code? Add it at checkout.</p><a class="btn btn-ink" href="${CHECKOUT_URL}">Buy Premium, €19</a></div>`
+          : CHECKOUT_URL ? `<div class="row"><p>€19 + VAT, paid once, no subscription. VAT depends on your country and is shown at checkout. Have a founding code? Add it there.</p><a class="btn btn-ink" href="${CHECKOUT_URL}">Buy Premium, €19 + VAT</a></div>`
           : LIVE && S.waitlist ? `<div class="row"><p>You're on the list. We'll email you the €12 founding price when premium goes on sale.</p></div>`
-          : `<div class="row"><p>${LIVE ? '€19, paid once, no subscription. On sale soon: join the list for the €12 founding price.' : 'Premium isn\'t on sale yet. Try it in this browser, free.'}</p><button class="btn btn-ink" type="button" id="premOpen">${LIVE ? 'Get the founding price' : 'Get premium'}</button></div>
+          : `<div class="row"><p>${LIVE ? '€19 + VAT, paid once, no subscription. On sale soon: join the list for the €12 founding price.' : 'Premium isn\'t on sale yet. Try it in this browser, free.'}</p><button class="btn btn-ink" type="button" id="premOpen">${LIVE ? 'Get the founding price' : 'Get premium'}</button></div>
           <form id="premForm" novalidate hidden>
             <p class="field-help">${LIVE ? 'Leave your email and we\'ll send you the €12 price when premium goes on sale.' : 'Leave your email and we\'ll tell you first when it\'s on sale. The preview unlocks now.'}</p>
             <div class="inputs">${emailBox('pEmail').replace(/^<div class="inputs">|<\/div>$/g, '')}<button class="btn btn-ink" type="submit">${LIVE ? 'Join the list' : 'Unlock the preview'}</button></div>
@@ -1142,15 +1139,16 @@
 
 
       <section class="sec">
-        <div class="sec-stack"><h2 class="h-md">What it works with</h2><p>Check your setup before you buy. If your device isn't in this list, Premium won't help you yet; the free course works in any browser.</p></div>
+        <div class="sec-stack"><h2 class="h-md">Works with the app you already train in</h2><p>Put the plan into intervals.icu or TrainingPeaks and they send each session on to your bike computer, watch or trainer app. Your device doesn't decide whether this works for you.</p></div>
         <ul class="fmt-list">
-          ${PLATFORMS.map((x) => `<li><span class="fx">${esc(x.name)}</span><span class="fn">${x.files}</span><span class="fw">${x.use}</span></li>`).join('')}
+          ${PLATFORMS.filter((x) => x.main).map((x) => `<li><span class="fx">${esc(x.name)}</span><span class="fn">${x.files}</span><span class="fw">${x.use}</span></li>`).join('')}
+        </ul>
+        <h3 class="h-sm">Or load it straight in</h3>
+        <ul class="fmt-list sub-list">
+          ${PLATFORMS.filter((x) => !x.main).map((x) => `<li><span class="fx">${esc(x.name)}</span><span class="fn">${x.files}</span><span class="fw">${x.use}</span></li>`).join('')}
           <li><span class="fx">Calendars</span><span class="fn">.ICS</span><span class="fw">Apple, Google and Outlook: every session on its date, steps included</span></li>
         </ul>
-        <h3 class="h-sm">Not supported yet</h3>
-        <ul class="fmt-list not-yet">
-          ${NOT_YET.map(([n, w]) => `<li><span class="fx">${n}</span><span class="fw">${w}</span></li>`).join('')}
-        </ul>
+        <p class="pf-note">Device not named here? If it syncs with intervals.icu or TrainingPeaks, the sessions reach it. If it syncs with neither, we can't promise it works yet. One-tap sending from this site to intervals.icu and TrainingPeaks: <span class="soon">Coming soon</span></p>
         ${isPremium() ? `<div class="pf-setup" id="load">
           <h3 class="h-sm"><label for="pfSel">Set up your platform</label></h3>
           <div class="pf-sel"><select id="pfSel">${PLATFORMS.map((x) => `<option value="${x.id}"${x.id === pfId() ? ' selected' : ''}>${esc(x.name)}</option>`).join('')}</select></div>

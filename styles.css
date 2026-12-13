@@ -586,7 +586,6 @@ main { outline: none; min-height: 70vh; }
   .zone-bar small { display: none; } /* numbers only on a phone, so the six boundaries fit */
   .fmt-list li { grid-template-columns: minmax(0, 1fr) auto; gap: 4px 12px; padding: 14px 0; }
   .fmt-list .fw { grid-column: 1 / -1; }
-  .fmt-list.not-yet li { grid-template-columns: minmax(0, 1fr); }
   .fmt-list .fx { grid-row: 1 / span 2; }
   .foot-in { grid-template-columns: 1fr; }
 }
@@ -643,10 +642,8 @@ main { outline: none; min-height: 70vh; }
 .rest-opts .plan-opt + .plan-opt { border-left: 1px solid var(--rule-2); border-top: 0; }
 
 /* Premium: works-with list and the platform dropdown */
-.fmt-list.not-yet li { grid-template-columns: 21rem minmax(0, 1fr); }
-.fmt-list.not-yet .fx { font-weight: 600; color: var(--ink-2); }
 .sec h3.h-sm { margin: 8px 0 0; }
 .pf-sel { margin: 14px 0 8px; max-width: 360px; }
 .pf-sel select { width: 100%; min-height: 48px; padding: 0 40px 0 14px; border: 1px solid var(--ink); border-radius: 2px; background: var(--surface) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%23888' stroke-width='2'/%3E%3C/svg%3E") no-repeat right 14px center; appearance: none; font-weight: 600; cursor: pointer; }
-.fmt-list.not-yet { margin-top: 12px; }
 .pf-note { margin-top: 16px; color: var(--ink-3); font-size: 0.88rem; }
+.fmt-list.sub-list { margin-top: 12px; margin-bottom: 16px; }
