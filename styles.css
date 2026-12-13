@@ -301,6 +301,12 @@ main { outline: none; min-height: 70vh; }
 .wo-sec > h2 { font-size: 1.6rem; margin-bottom: 16px; }
 .prose p { font-size: 1.05rem; line-height: 1.7; max-width: 66ch; }
 .prose p + p { margin-top: 14px; }
+.privacy { max-width: 720px; padding-bottom: 96px; }
+.privacy h2 { font-size: 1.5rem; margin: 40px 0 12px; }
+.dash-acts { display: flex; gap: 10px; flex-wrap: wrap; }
+.dash-acts .btn svg { width: 15px; height: 15px; margin-right: 6px; }
+.foot-links { margin-top: 8px; }
+.foot-links a { color: var(--ink-2); }
 .two { display: grid; grid-template-columns: 1fr 1fr; gap: 28px; border-top: 1px solid var(--ink); padding-top: 18px; }
 .two h3 { font-size: 1.15rem; margin-bottom: 8px; display: flex; align-items: center; gap: 8px; }
 .two h3 svg { width: 18px; height: 18px; color: var(--ink-2); }
@@ -544,7 +550,7 @@ main { outline: none; min-height: 70vh; }
   .prem-show > .export { margin-top: 32px; }
   .wo-side, .dash-side { margin-top: 40px; }
   .dash-top { display: block; }
-  .dash-top .btn { margin-top: 18px; }
+  .dash-top .dash-acts { margin-top: 18px; }
   .hero { grid-template-columns: 1fr; min-height: 0; }
   .hero-copy { padding: 40px var(--gut) 32px; }
   .hero-art { padding: 28px var(--gut) 36px; }

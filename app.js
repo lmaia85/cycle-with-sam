@@ -23,6 +23,30 @@
   let S = store.get();
   const save = () => store.set(S);
 
+  /* ---------- plan link ---------- */
+  // The rider's setup in the address (?p=mid&m=hr&h=163&s=2026-12-14), so their plan opens on any device. Numbers and a date only: never the email.
+  const LINK_KEYS = { p: 'plan', m: 'mode', f: 'ftp', h: 'lthr', w: 'weight', s: 'start' };
+  const planLink = () => {
+    const q = new URLSearchParams();
+    Object.entries(LINK_KEYS).forEach(([k, n]) => { if (S[n]) q.set(k, S[n]); });
+    return `${location.href.split(/[?#]/)[0]}?${q}#course`;
+  };
+  function readPlanLink() { // returns true when the address carried a plan; values are checked, as anyone can edit a link
+    const q = new URLSearchParams(location.search);
+    if (!q.has('p')) return false;
+    const num = (k, lo, hi) => { const n = +q.get(k); return n >= lo && n <= hi ? n : 0; };
+    const st = q.get('s') || '';
+    Object.assign(S, {
+      plan: C.plans[q.get('p')] ? q.get('p') : S.plan,
+      mode: ['power', 'hr', 'feel'].includes(q.get('m')) ? q.get('m') : 'power',
+      ftp: num('f', 50, 600), lthr: num('h', 100, 220), weight: num('w', 35, 160),
+      start: /^\d{4}-\d{2}-\d{2}$/.test(st) ? st : S.start, configured: true,
+    });
+    save();
+    history.replaceState(null, '', location.pathname + (location.hash || '#course'));
+    return true;
+  }
+
   /* ---------- small helpers ---------- */
   const $ = (sel, el = document) => el.querySelector(sel);
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -48,6 +72,7 @@
   const ICON = {
     check: '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
     down: '<path d="M12 4v11m0 0l-4.5-4.5M12 15l4.5-4.5M5 19.5h14"/>',
+    link: '<path d="M10 14a4 4 0 005.7 0l3-3a4 4 0 00-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 00-5.7 0l-3 3a4 4 0 005.7 5.7l1-1"/>',
     lock: '<rect x="5" y="10.5" width="14" height="9.5" rx="1.5"/><path d="M8.5 10.5V8a3.5 3.5 0 017 0v2.5"/>',
     right: '<path d="M5 12h14m0 0l-5.5-5.5M19 12l-5.5 5.5"/>',
     left: '<path d="M19 12H5m0 0l5.5-5.5M5 12l5.5 5.5"/>',
@@ -344,7 +369,7 @@
       // Must run before any await, while the click still counts as the rider's, or the tab is blocked.
       const f = document.createElement('form');
       Object.assign(f, { method: 'post', action: SIGNUP_ENDPOINT, target: '_blank', hidden: true });
-      Object.entries({ email, tag: source === 'premium' ? 'premium-waitlist' : 'free-course', metadata__plan: plan, metadata__mode: mode, metadata__news: news ? 'yes' : 'no' })
+      Object.entries({ email, tag: source === 'premium' ? 'premium-waitlist' : 'free-course', metadata__plan: plan, metadata__mode: mode, metadata__news: news ? 'yes' : 'no', metadata__start: S.start || '', metadata__link: planLink() })
         .forEach(([name, value]) => f.append(Object.assign(document.createElement('input'), { type: 'hidden', name, value })));
       document.body.append(f); f.submit(); f.remove();
       sent.push('buttondown');
@@ -639,7 +664,7 @@
             <h1 class="dash-h">Your ${pl.weeks.length === 8 ? 'eight' : pl.weeks.length} weeks</h1>
             <span><b>${esc(PLAN_NAME[planKey()] || '')}</b> · ${esc(pl.label)}</span><span>${numbersLine()}</span>${mode() === 'power' && lthr() ? `<span>Threshold heart rate ${lthr()} bpm</span>` : ''}<span>Starts ${fmtDate(start())}</span>
           </div>
-          <a class="btn btn-line btn-sm" href="#setup">Change plan or numbers</a>
+          <div class="dash-acts">${LIVE && configured() ? `<button class="btn btn-line btn-sm" type="button" id="copyLink">${icon('link')}Copy your plan link</button>` : ''}<a class="btn btn-line btn-sm" href="#setup">Change plan or numbers</a></div>
         </div>
         ${!configured() ? `<div class="notice"><span>You're looking at the ${esc(pl.label.toLowerCase())} plan with a 200 W placeholder FTP.</span><a class="btn btn-ink btn-sm" href="#setup">Set up your plan</a></div>`
           : mode() === 'feel' ? ''
@@ -699,7 +724,15 @@
     }));
   }
 
-  const bindWeek = (root) => { bindDone(root); bindResult(root); };
+  const bindWeek = (root) => {
+    bindDone(root); bindResult(root);
+    const b = $('#copyLink', root);
+    if (b) b.addEventListener('click', async () => {
+      const link = planLink();
+      try { await navigator.clipboard.writeText(link); toast('Plan link copied. Open it on any device to get your plan.'); }
+      catch { prompt('Your plan link. Copy it, then open it on any device:', link); }
+    });
+  };
 
   // After the test: power gives FTP, heart rate gives threshold heart rate, by feel the rider notes a time on the test road.
   function resultForm(ramp, showNow, week = 1) {
@@ -1163,6 +1196,23 @@
     return `<div class="wrap"><header class="page-head lost"><h1 class="h-lg">Not found</h1><p class="lede" style="margin-top:16px">${esc(text || 'That page isn\'t here.')}</p><p style="margin-top:24px"><a class="btn btn-ink" href="#course">Go to the course</a></p></header></div>`;
   }
 
+  function viewPrivacy() {
+    return `<div class="wrap"><article class="prose privacy">
+      <header class="page-head"><h1 class="h-lg">Privacy</h1><p class="lede" style="margin-top:16px">What we keep, where, and how to get rid of it. Short, because we keep very little.</p></header>
+      <h2>On your device</h2>
+      <p>Your plan, numbers, start date, test results and ticked sessions are saved in your browser, on your phone or computer. They never reach us. Clearing your browser data deletes them.</p>
+      <p>Your plan link carries your plan, numbers and start date in the address, so it opens your plan on any device. It doesn't carry your email. Anyone you send it to sees those numbers.</p>
+      <h2>Your email</h2>
+      <p>When you sign up, your email goes to Buttondown, the service that sends our emails. With it we keep your plan, how you ride (power, heart rate or feel), your start date, your plan link and whether you ticked the box for news.</p>
+      <p>We use it to send you the course emails. We send news about new plans and offers only if you ticked the box. If you joined the premium waiting list, we email you when it goes on sale. We never sell or share your email.</p>
+      <p>Every email has an unsubscribe link. To have everything deleted, reply to any of our emails and ask.</p>
+      <h2>The services this site uses</h2>
+      <p>The site is hosted on GitHub Pages, which, like any web host, sees your IP address when you visit. Device files are built in your browser using a code library from the jsDelivr network, loaded only when you download one. Emails go through Buttondown. Each has its own privacy policy.</p>
+      <p>No analytics, no ad trackers, no cookies.</p>
+      <p class="muted">Updated 13 December 2026.</p>
+    </article></div>`;
+  }
+
   /* ---------- router ---------- */
   function route() {
     const h = (location.hash || '#home').slice(1);
@@ -1184,6 +1234,7 @@
       case 'lesson': html = viewLesson(arg); nav = 'course'; title = (C.lessons.find((l) => l.id === arg) || {}).title; break;
       case 'zones': html = viewZones(); bind = bindZones; nav = 'zones'; title = 'Zones'; break;
       case 'premium': html = viewPremium(); bind = bindPremium; nav = 'premium'; title = 'Premium'; break;
+      case 'privacy': html = viewPrivacy(); title = 'Privacy'; break;
       default: html = viewMissing(); title = 'Not found';
     }
     main.innerHTML = html;
@@ -1215,7 +1266,9 @@
     });
     matchMedia('(prefers-color-scheme: dark)').addEventListener('change', applyTheme);
     addEventListener('hashchange', () => render());
+    const fromLink = readPlanLink();
     render(true);
+    if (fromLink) toast('Your plan is loaded on this device.');
   }
 
   if (window.COURSE) boot();
@@ -1229,5 +1282,5 @@
 
   // exposed for the screenshot script and debugging
   // window.SI8 keeps the old name: tools/shots.mjs and any saved snippets call it.
-  window.SI8 = { saveFile, buildFile: (id, f) => buildFile(C.workouts[id], f), state: () => S };
+  window.SI8 = { saveFile, buildFile: (id, f) => buildFile(C.workouts[id], f), state: () => S, planLink };
 })();
