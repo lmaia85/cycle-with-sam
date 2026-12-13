@@ -1139,7 +1139,7 @@
 
 
       <section class="sec">
-        <div class="sec-stack"><h2 class="h-md">Works with the app you already train in</h2><p>Put the plan into intervals.icu or TrainingPeaks and they send each session on to your bike computer, watch or trainer app. Your device doesn't decide whether this works for you.</p></div>
+        <div class="sec-stack"><h2 class="h-md">Works with the app you already train in</h2><p>One download, many ways in. The easiest: put the plan into intervals.icu or TrainingPeaks and they send each session on to your bike computer, watch or trainer app. Or load the files straight in. Your device doesn't decide whether this works for you.</p></div>
         <ul class="fmt-list">
           ${PLATFORMS.filter((x) => x.main).map((x) => `<li><span class="fx">${esc(x.name)}</span><span class="fn">${x.files}</span><span class="fw">${x.use}</span></li>`).join('')}
         </ul>
@@ -1148,7 +1148,9 @@
           ${PLATFORMS.filter((x) => !x.main).map((x) => `<li><span class="fx">${esc(x.name)}</span><span class="fn">${x.files}</span><span class="fw">${x.use}</span></li>`).join('')}
           <li><span class="fx">Calendars</span><span class="fn">.ICS</span><span class="fw">Apple, Google and Outlook: every session on its date, steps included</span></li>
         </ul>
-        <p class="pf-note">Device not named here? If it syncs with intervals.icu or TrainingPeaks, the sessions reach it. If it syncs with neither, we can't promise it works yet. One-tap sending from this site to intervals.icu and TrainingPeaks: <span class="soon">Coming soon</span></p>
+        <p class="pf-note">Device not named here? If it syncs with intervals.icu or TrainingPeaks, the sessions reach it. If it syncs with neither, we can't promise it works yet.</p>
+        <p class="pf-note">Final Surge only takes workouts built in its own builder or bought from its plan store, so it can't import these files. On Final Surge? Load the sessions straight onto your Garmin or into Zwift, or run free intervals.icu alongside it.</p>
+        <p class="pf-note"> One-tap sending from this site to intervals.icu and TrainingPeaks: <span class="soon">Coming soon</span></p>
         ${isPremium() ? `<div class="pf-setup" id="load">
           <h3 class="h-sm"><label for="pfSel">Set up your platform</label></h3>
           <div class="pf-sel"><select id="pfSel">${PLATFORMS.map((x) => `<option value="${x.id}"${x.id === pfId() ? ' selected' : ''}>${esc(x.name)}</option>`).join('')}</select></div>
