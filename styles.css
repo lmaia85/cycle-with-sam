@@ -314,7 +314,7 @@ main { outline: none; min-height: 70vh; }
 .privacy h2 { font-size: 1.5rem; margin: 40px 0 12px; }
 .dash-acts { display: flex; gap: 10px; flex-wrap: wrap; }
 .dash-acts .btn svg { width: 15px; height: 15px; margin-right: 6px; }
-.foot-links { margin-top: 8px; }
+.foot-links { margin-top: 8px; display: flex; flex-wrap: wrap; gap: 4px 18px; }
 .foot-links a { color: var(--ink-2); }
 .two { display: grid; grid-template-columns: 1fr 1fr; gap: 28px; border-top: 1px solid var(--ink); padding-top: 18px; }
 .two h3 { font-size: 1.15rem; margin-bottom: 8px; display: flex; align-items: center; gap: 8px; }
@@ -643,10 +643,13 @@ main { outline: none; min-height: 70vh; }
 .steps-tbl .hr { white-space: nowrap; font-variant-numeric: tabular-nums; }
 .result-form .input { align-items: flex-start; }
 
-/* Rest-day picker: five weekday cells in one row, phone included */
-.plan-opts.rest-opts { grid-template-columns: repeat(5, 1fr); }
-.rest-opts { gap: 8px; }
-.rest-opts .plan-opt { padding: 14px 4px; text-align: center; border-radius: 999px; }
+/* Training-day picker: seven toggle buttons in one row, phone included */
+.plan-opts.day-opts { grid-template-columns: repeat(7, 1fr); gap: 6px; }
+.day-opts .plan-opt { padding: 14px 2px; text-align: center; border-radius: 999px; background: none; color: inherit; font: inherit; width: 100%; }
+.day-opts .plan-opt .po-name { font-size: 1.05rem; }
+.day-opts .plan-opt[aria-pressed="true"] { background: var(--ink); color: var(--paper); border-color: var(--ink); }
+.day-opts .plan-opt:focus-visible { outline: 2px solid var(--red); outline-offset: 2px; }
+#daysHint:empty { display: none; }
 
 /* Premium: works-with list and the platform dropdown */
 .sec h3.h-sm { margin: 8px 0 0; }

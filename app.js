@@ -31,7 +31,7 @@
 
   /* ---------- plan link ---------- */
   // The rider's setup in the address (?p=mid&m=hr&h=163&s=2026-12-14), so their plan opens on any device. Numbers and a date only: never the email.
-  const LINK_KEYS = { p: 'plan', m: 'mode', f: 'ftp', h: 'lthr', w: 'weight', s: 'start', r: 'rest', k: 'purchase' };
+  const LINK_KEYS = { p: 'plan', m: 'mode', f: 'ftp', h: 'lthr', w: 'weight', s: 'start', r: 'rest', d: 'days', k: 'purchase' };
   const planLink = () => {
     const q = new URLSearchParams();
     Object.entries(LINK_KEYS).forEach(([k, n]) => { if (S[n]) q.set(k, S[n]); });
@@ -49,8 +49,9 @@
       history.replaceState(null, '', location.pathname + (location.hash || '#course'));
       return true;
     }
+    const p = C.plans[q.get('p')] ? q.get('p') : S.plan, d = +q.get('d'); // d: training days, a 7-bit mask (Mon = 1); old links have none
     Object.assign(S, {
-      plan: C.plans[q.get('p')] ? q.get('p') : S.plan,
+      plan: p, days: d >= 1 && d <= 127 && C.plans[p] && E.dayCount(d) >= E.daysNeeded(C.plans[p]) ? d : '',
       mode: ['power', 'hr', 'feel'].includes(q.get('m')) ? q.get('m') : 'power',
       ftp: num('f', 50, 600), lthr: num('h', 100, 220), weight: num('w', 35, 160),
       start: /^\d{4}-\d{2}-\d{2}$/.test(st) ? st : S.start, rest: E.WEEKDAYS.includes(q.get('r')) ? q.get('r') : '', purchase: okPurchase(q.get('k')) ? q.get('k') : S.purchase, configured: true, verified: true,
@@ -74,6 +75,7 @@
   };
   const hm = (sec) => { const h = Math.floor(sec / 3600), m = Math.round((sec % 3600) / 60); return h ? `${h} h ${pad(m)}` : `${m} min`; };
   const DOW = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+  const FULL_DAY = { Mon: 'Monday', Tue: 'Tuesday', Wed: 'Wednesday', Thu: 'Thursday', Fri: 'Friday', Sat: 'Saturday', Sun: 'Sunday' };
   const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
   const fmtDate = (d, withDow = true) => `${withDow ? DOW[d.getDay()] + ' ' : ''}${d.getDate()} ${MON[d.getMonth()]}`;
   const isoDate = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
@@ -101,11 +103,13 @@
   /* ---------- the rider's numbers ---------- */
   const planKeys = () => ['low', 'mid', 'high'].filter((k) => C.plans[k]);
   const planKey = () => (C.plans[S.plan] ? S.plan : (C.plans.mid ? 'mid' : planKeys()[0]));
-  // The plan with the weekdays rearranged around the rider's rest day (exports.js arrangePlan); Monday is the plan as written.
+  // The plan on the rider's ticked training days (exports.js arrangeDays). Riders without ticked days (old links) keep the
+  // older rest-day layout (arrangePlan), where Monday rest is the plan as written.
   const arranged = {};
+  const restPlan = (k) => E.arrangePlan(C.plans[k], S.rest, C.workouts) || C.plans[k];
   const plan = () => {
-    const k = `${planKey()}:${S.rest || 'Mon'}`;
-    return arranged[k] || (arranged[k] = E.arrangePlan(C.plans[planKey()], S.rest, C.workouts) || C.plans[planKey()]);
+    const k = `${planKey()}:${S.days || S.rest || 'Mon'}`;
+    return arranged[k] || (arranged[k] = (S.days && E.arrangeDays(C.plans[planKey()], S.days, C.workouts)) || restPlan(planKey()));
   };
   const ftp = () => Math.max(50, Math.round(+S.ftp || (S.weight ? 2.5 * S.weight : 0) || 200));
   const ftpIsEstimate = () => !S.ftp;
@@ -379,7 +383,7 @@
     const sent = [];
     if (SIGNUP_ENDPOINT) {
       try {
-        const body = new URLSearchParams({ EMAIL: email, PLAN: plan, MODE: mode, NEWS: news ? 'yes' : 'no', REST: S.rest || 'Mon', LINK: planLink(), email_address_check: '', locale: 'en' });
+        const body = new URLSearchParams({ EMAIL: email, PLAN: plan, MODE: mode, NEWS: news ? 'yes' : 'no', REST: S.days ? 'Custom' : S.rest || 'Mon', START: S.start || '', LINK: planLink(), email_address_check: '', locale: 'en' });
         const r = await within(fetch(SIGNUP_ENDPOINT, { method: 'POST', body }));
         if (r.ok && (await r.json()).success) sent.push('brevo');
       } catch { /* offline or refused: the email stays in this browser */ }
@@ -573,9 +577,10 @@
           </fieldset>
 
           <fieldset class="field-group">
-            <legend>Which day do you rest?</legend>
-            <p class="field-help">Your weekend long rides stay put; the weekday sessions move around your day off.</p>
-            <div class="plan-opts rest-opts">${E.WEEKDAYS.map((d) => `<label class="plan-opt"><input type="radio" name="rest" value="${d}" ${d === (S.rest || 'Mon') ? 'checked' : ''}><span class="po-name">${d}</span></label>`).join('')}</div>
+            <legend>Which days can you train?</legend>
+            <p class="field-help">Sessions only go on the days you pick. The long ride goes on your last weekend day.</p>
+            <div class="plan-opts day-opts">${E.DAYS7.map((d, i) => `<button type="button" class="plan-opt" data-day="${i}" aria-pressed="false"><span class="po-name">${d}</span></button>`).join('')}</div>
+            <p class="field-note" id="daysHint" aria-live="polite"></p>
           </fieldset>
 
           <fieldset class="field-group">
@@ -618,7 +623,22 @@
       const h = Math.round(+hr20.value * 0.95);
       $('#hrEstOut', root).textContent = h >= 100 && h <= 220 ? `Threshold heart rate: ${h} bpm (95% of it). Your week 1 test checks it.` : `Until you test, targets use ${HR_PLACEHOLDER} bpm, labelled as a placeholder.`;
     };
-    f.addEventListener('change', upd); f.addEventListener('input', upd); upd();
+    // Training days: start from the rider's saved days, or the days their plan uses as written, until they tick something.
+    const pickedPlan = () => (f.querySelector('input[name=plan]:checked') || {}).value || planKey();
+    const usual = (p) => E.planDays(restPlan(p));
+    const need = (p) => E.daysNeeded(C.plans[p]);
+    let days = 0, touched = false;
+    const updDays = () => {
+      const p = pickedPlan();
+      if (!touched) days = S.days && E.dayCount(S.days) >= need(p) ? S.days : usual(p);
+      root.querySelectorAll('[data-day]').forEach((b) => b.setAttribute('aria-pressed', String(!!(days & (1 << b.dataset.day)))));
+      const short = need(p) - E.dayCount(days);
+      $('#daysHint', root).textContent = short > 0 ? `This plan has ${need(p)} sessions a week, so pick ${short} more day${short > 1 ? 's' : ''}${p === 'low' || !C.plans.low ? '' : `, or choose ${PLAN_NAME.low} for ${need('low')}`}.` : '';
+      f.querySelector('button[type=submit]').disabled = short > 0;
+    };
+    root.querySelectorAll('[data-day]').forEach((b) => b.addEventListener('click', () => { touched = true; days ^= 1 << b.dataset.day; updDays(); }));
+    f.addEventListener('change', updDays);
+    f.addEventListener('change', upd); f.addEventListener('input', upd); upd(); updDays();
     emailIn.addEventListener('input', () => emailIn.removeAttribute('aria-invalid'));
     f.addEventListener('submit', (e) => {
       e.preventDefault();
@@ -640,10 +660,11 @@
       if (!validEmail(email)) { emailIn.setAttribute('aria-invalid', 'true'); emailIn.focus(); return (err.textContent = 'Enter your email address, like name@example.com.'); }
       const nums = m === 'power' ? { ftp: unk.checked ? 0 : ftpV, weight: unk.checked ? kg : (S.weight || 0), lthr: l || 0 }
         : m === 'hr' ? { lthr: hrUnk.checked ? hrEst : hrV } : {};
-      const rest = (f.querySelector('input[name=rest]:checked') || {}).value;
+      if (E.dayCount(days) < need(p)) return (err.textContent = `Pick at least ${need(p)} days you can train.`);
+      const usualDays = days === usual(p); // unchanged: keep the layout the rider already had, rest day included
       // On the public site the plan opens only once the email is confirmed. Riders from before the gate (verified unset) stay open.
       const open = !LIVE || S.verified === true || (S.verified === undefined && configured());
-      Object.assign(S, { mode: m, plan: p, ...nums, start: isoDate(d), rest: rest === 'Mon' ? '' : rest || '', configured: true, verified: LIVE ? open : S.verified });
+      Object.assign(S, { mode: m, plan: p, ...nums, start: isoDate(d), days: usualDays ? '' : days, rest: usualDays ? S.rest || '' : '', configured: true, verified: LIVE ? open : S.verified });
       save();
       saveSignup({ email, source: 'free', plan: p, mode: m, news: $('#news', root).checked }); // in the background
       if (open) { location.hash = `#week-${currentWeek()}`; toast('You\'re in. Your plan is ready.'); } else location.hash = '#course';
@@ -655,6 +676,9 @@
     n = Math.min(Math.max(n || currentWeek(), 1), pl.weeks.length);
     S.lastWeek = n; save();
     const wi = n - 1, wk = pl.weeks[wi], load = weekLoad(wk), pr = progress();
+    // The week notes name the test day as written ("on Tuesday"); name the day it sits on now.
+    const test = wk.days.find((d) => d.w && C.workouts[d.w] && C.workouts[d.w].type === 'test');
+    const note = String(wk.note || '').replace(/\b(Mon|Tues|Wednes|Thurs|Fri|Satur|Sun)day\b/, (x) => (test ? `${FULL_DAY[test.day] || test.day}` : x));
     const now = configured() ? currentWeek() : 0, t = today();
     const lesson = C.lessons.find((l) => l.week === n);
     const weeksNav = pl.weeks.map((w, i) => {
@@ -700,7 +724,7 @@
           <h2>${esc(String(wk.title || `Week ${n}`).replace(/^Week \d+:\s*/, ''))}</h2>
           <p class="week-sum"><span><b>${hm(load.sec)}</b> riding</span><span><b>${load.n}</b> sessions</span><span>${fmtDate(dateOf(wi, 0), false)} – ${fmtDate(dateOf(wi, 6), false)}</span></p>
         </div>
-        <p class="wh-note">${md(wk.note || '')}</p>
+        <p class="wh-note">${md(note)}</p>
       </section>
 
       <div class="days" id="days">${days}</div>
@@ -1222,19 +1246,79 @@
     return `<div class="wrap"><header class="page-head lost"><h1 class="h-lg">Not found</h1><p class="lede" style="margin-top:16px">${esc(text || 'That page isn\'t here.')}</p><p style="margin-top:24px"><a class="btn btn-ink" href="#course">Go to the course</a></p></header></div>`;
   }
 
+  const MAIL = '<a href="mailto:sam@fuelfinder.fit">sam@fuelfinder.fit</a>';
+
   function viewPrivacy() {
     return `<div class="wrap"><article class="prose privacy">
       <header class="page-head"><h1 class="h-lg">Privacy</h1><p class="lede" style="margin-top:16px">What we keep, where, and how to get rid of it. Short, because we keep very little.</p></header>
       <h2>On your device</h2>
       <p>Your plan, numbers, start date, test results and ticked sessions are saved in your browser, on your phone or computer. They never reach us. Clearing your browser data deletes them.</p>
-      <p>Your plan link carries your plan, numbers and start date in the address, so it opens your plan on any device. It doesn't carry your email. Anyone you send it to sees those numbers.</p>
+      <p>Your plan link carries your plan, numbers, training days and start date in the address, so it opens your plan on any device. If you bought Premium, it also carries the code that unlocks it. It doesn't carry your email. Anyone you send it to sees those numbers.</p>
       <h2>Your email</h2>
-      <p>When you sign up, your email goes to Brevo, the service that sends our emails. With it we keep your plan, how you ride (power, heart rate or feel), your start date, your plan link and whether you ticked the box for news.</p>
-      <p>We use it to send you the course emails. We send news about new plans and offers only if you ticked the box. If you joined the premium waiting list, we email you when it goes on sale. We never sell or share your email.</p>
-      <p>Every email has an unsubscribe link. To have everything deleted, reply to any of our emails and ask.</p>
+      <p>When you sign up, your email goes to Brevo, the service that sends our emails. You're added only after you click the link in the confirmation email. With your email we keep your plan, how you ride (power, heart rate or feel), your rest day, your start date, your plan link and whether you ticked the box for news.</p>
+      <p>We use it to send you the course emails, from sam@fuelfinder.fit, one a week, timed from the start date you chose. We send news about new plans and offers only if you ticked the box. If you joined the Premium waiting list, we email you when it goes on sale. We never sell or share your email.</p>
+      <p>Every email has an unsubscribe link. To see what we hold, correct it or have everything deleted, email ${MAIL} or reply to any of our emails.</p>
+      <h2>If you buy Premium</h2>
+      <p>Stripe handles the payment. We never see your card details. Stripe tells us your email, your country, what you paid and the receipt, and we keep those records as long as tax law requires. In your browser we keep only the checkout reference that unlocks Premium.</p>
       <h2>The services this site uses</h2>
-      <p>The site is hosted on GitHub Pages, which, like any web host, sees your IP address when you visit. Device files are built in your browser using a code library from the jsDelivr network, loaded only when you download one. Emails go through Brevo. Each has its own privacy policy.</p>
+      <p>The site is hosted on GitHub Pages, which, like any web host, sees your IP address when you visit. Device files are built in your browser using a code library from the jsDelivr network, loaded only when you download one. Emails go through Brevo and payments through Stripe. Each has its own privacy policy.</p>
       <p>No analytics, no ad trackers, no cookies.</p>
+      <h2>Who looks after your data</h2>
+      <p>The person named on <a href="#about">Who runs this site</a>. If you think we have handled your data wrongly, tell us first at ${MAIL}. You can also complain to the Spanish data protection agency (AEPD) or the one in your own country.</p>
+      <p class="muted">Updated 13 December 2026. See also the <a href="#terms">Terms</a>.</p>
+    </article></div>`;
+  }
+
+  function viewAbout() {
+    return `<div class="wrap"><article class="prose privacy">
+      <header class="page-head"><h1 class="h-lg">Who runs this site</h1><p class="lede" style="margin-top:16px">Who is behind Cycle with Sam, and how to reach us.</p></header>
+      <h2>Who</h2>
+      <p>Cycle with Sam is run by Lourenço Maia, an individual based in Madrid, Spain.</p>
+      <!-- TODO: postal address / NIF before selling -->
+      <h2>Contact</h2>
+      <p>Email ${MAIL}. It reaches Lourenço directly.</p>
+      <h2>What this site is</h2>
+      <p>An eight-week cycling course for amateur road riders, from the Cycling with Sam videos. The course is free in your browser. Premium adds every session as device files, paid once.</p>
+      <h2>About Sam</h2>
+      <p>Sam is a cartoon character, not a real person and not a coach. Nothing here is medical advice.</p>
+      <h2>The small print</h2>
+      <p>How we handle your email: <a href="#privacy">Privacy</a>. The rules for using the site and buying Premium: <a href="#terms">Terms</a>.</p>
+    </article></div>`;
+  }
+
+  function viewTerms() {
+    return `<div class="wrap"><article class="prose privacy">
+      <header class="page-head"><h1 class="h-lg">Terms</h1><p class="lede" style="margin-top:16px">The rules for using this site and buying Premium, in plain words.</p></header>
+      <h2>Who you're dealing with</h2>
+      <p>Cycle with Sam is run, and Premium is sold, by Lourenço Maia, an individual based in Madrid, Spain. In these terms, "we" and "us" means him. Contact: ${MAIL}.</p>
+      <!-- TODO: postal address / NIF before selling -->
+      <h2>The free course</h2>
+      <p>The eight-week course is free to use in your browser. To open your plan you confirm your email, and we then send you one email a week. You can stop them at any time with the unsubscribe link.</p>
+      <p>Use the course for your own training. You can share your plan link with friends. Please don't copy, sell or republish the course.</p>
+      <h2>Premium</h2>
+      <p>Premium gives you every session of your plan as device files (.FIT, .ZWO, .MRC and .ERG) and a calendar file, ready to load into intervals.icu, TrainingPeaks, your bike computer, watch or trainer app.</p>
+      <p>Until Premium is on sale, it is a waiting list. Joining is free. When it opens, we email the list a code for a lower founding price.</p>
+      <p>Premium costs €19 plus VAT where it applies, paid once. There is no subscription and nothing renews. You see the full price, with tax, at checkout before you pay.</p>
+      <p>Stripe handles the payment and sends your receipt. If the checkout names Stripe as the seller, Stripe sells Premium to you for us and its checkout terms cover the payment.</p>
+      <p>Premium unlocks in your browser as soon as you pay, and you can download the files straight away. Your plan link carries it to your other devices, so keep it. If you lose access, email us with your receipt and we'll sort it out.</p>
+      <h2>Cancelling and refunds</h2>
+      <p>EU law normally gives you 14 days to cancel an online purchase. For digital content delivered straight away, that right ends once delivery starts, if you agreed to it. By buying Premium you ask for it to be delivered immediately, and you accept that you lose the right to cancel once you start a download.</p>
+      <p>Even so, if Premium isn't working for you, email ${MAIL} within 14 days of buying and we'll refund you in full.</p>
+      <p>If a file is faulty, tell us and we'll fix it or refund you. That is your legal right, and nothing on this page takes it away.</p>
+      <h2>Your health and safety</h2>
+      <p>The course is general training information. It isn't medical advice and it isn't tailored to you. Check with a doctor before you start, especially if you have a health condition, are new to hard exercise or are coming back from illness or injury.</p>
+      <p>Stop if you feel pain, dizziness or chest discomfort. Outdoors, ride only where it is safe, follow the traffic laws and wear a helmet. You decide how hard you ride.</p>
+      <h2>Sam and the content</h2>
+      <p>The course, the workouts, the text, the pictures and the character Sam belong to us. You may use them for your own training. Don't copy, sell or republish them without asking us first.</p>
+      <h2>Our liability</h2>
+      <p>We work hard to get the plans and files right, but we can't promise they suit every rider, device or app. The free course is offered as it is.</p>
+      <p>Nothing here limits our liability where the law doesn't allow it, such as for death or injury caused by our negligence, for fraud, or for your rights as a consumer. Beyond that, we aren't liable for losses we couldn't reasonably foresee, and our liability for Premium is limited to what you paid for it.</p>
+      <h2>The law</h2>
+      <p>These terms are governed by Spanish law. If you live in another EU country, you keep the protection of your own country's consumer law, and you can bring a claim in its courts.</p>
+      <h2>Changes</h2>
+      <p>We may update these terms when the site changes. The date below shows the latest version. A purchase is covered by the terms in place on the day you bought.</p>
+      <h2>Contact</h2>
+      <p>Questions, refunds or problems: ${MAIL}.</p>
       <p class="muted">Updated 13 December 2026.</p>
     </article></div>`;
   }
@@ -1280,6 +1364,8 @@
       case 'zones': html = viewZones(); bind = bindZones; nav = 'zones'; title = 'Zones'; break;
       case 'premium': html = viewPremium(); bind = bindPremium; nav = 'premium'; title = 'Premium'; break;
       case 'privacy': html = viewPrivacy(); title = 'Privacy'; break;
+      case 'about': html = viewAbout(); title = 'Who runs this site'; break;
+      case 'terms': html = viewTerms(); title = 'Terms'; break;
       default: html = viewMissing(); title = 'Not found';
     }
     main.innerHTML = html;

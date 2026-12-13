@@ -252,18 +252,20 @@
     const isLong = (d) => !!(w(d) && w(d).type === 'endurance' && (/^long-/.test(d.w) || totalSeconds(w(d)) >= 150 * 60));
     return { w, isKey, isLong };
   };
-  function weekOk(days, prevSun, workouts) { // days: Mon..Sun
+  function hardBreaks(days, prevSun, workouts) { // days: Mon..Sun; how many hard rules the week breaks
     const { w, isKey, isLong } = dayTags(workouts);
     const seq = [prevSun, ...days];
+    let n = 0;
     for (let i = 1; i < seq.length; i++) {
       const a = seq[i - 1], b = seq[i];
-      if (isKey(a) && isKey(b)) return false;
-      if (isLong(a) && isKey(b)) return false;
-      if (isLong(b) && w(a) && MAX_TYPES.has(w(a).type)) return false;
-      if (b && w(b) && w(b).type === 'test' && a && w(a) && (isKey(a) || w(a).type === 'strength' || totalSeconds(w(a)) > 75 * 60)) return false;
+      if (isKey(a) && isKey(b)) n++;
+      if (isLong(a) && isKey(b)) n++;
+      if (isLong(b) && w(a) && MAX_TYPES.has(w(a).type)) n++;
+      if (b && w(b) && w(b).type === 'test' && a && w(a) && (isKey(a) || w(a).type === 'strength' || totalSeconds(w(a)) > 75 * 60)) n++;
     }
-    return true;
+    return n;
   }
+  const weekOk = (days, prevSun, workouts) => !hardBreaks(days, prevSun, workouts);
   function softCost(days, prevSun, workouts) { // rules to avoid when an order allows it
     const { isKey, isLong } = dayTags(workouts);
     const seq = [prevSun, ...days];
@@ -308,7 +310,42 @@
   }
   const restDays = (plan, workouts) => WEEKDAYS.filter((r) => arrangePlan(plan, r, workouts));
 
+  /* Training days. The rider ticks the days they can train: a 7-bit mask, bit 0 = Monday. Each week's sessions go onto
+     ticked days only, in the order that breaks the fewest rules above (the hard ones first), then puts the week's longest
+     endurance ride on the last weekend day ticked (or before a day off when no weekend day is), and keeps sessions near
+     their written day. Ticked days left over are rest. A plan needs as many days as its busiest week has sessions. */
+  const DAYS7 = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+  const daysNeeded = (plan) => Math.max(...plan.weeks.map((wk) => wk.days.filter((d) => d.w).length));
+  const planDays = (plan) => plan.weeks.reduce((m, wk) => wk.days.reduce((m2, d, i) => (d.w ? m2 | (1 << i) : m2), m), 0); // days a plan uses
+  const dayCount = (mask) => DAYS7.filter((_, i) => mask & (1 << i)).length;
+  function arrangeDaysWeek(days, mask, prevSun, workouts) {
+    const tagged = days.map((d, i) => ({ ...d, src: d.src != null ? d.src : i }));
+    const sessions = tagged.filter((d) => d.w), spare = tagged.filter((d) => !d.w).map((d) => d.src);
+    const slots = DAYS7.map((_, i) => i).filter((i) => mask & (1 << i));
+    const weekend = slots.filter((i) => i >= 5).pop();
+    const endu = sessions.filter((d) => workouts[d.w].type === 'endurance');
+    const longest = endu.length ? endu.reduce((a, b) => (totalSeconds(workouts[b.w]) > totalSeconds(workouts[a.w]) ? b : a)) : null;
+    let best = null, bestCost = Infinity;
+    for (const perm of permutations([...sessions, ...Array(slots.length - sessions.length).fill(null)])) {
+      const wk = DAYS7.map((day) => ({ day, w: null }));
+      perm.forEach((d, j) => { if (d) wk[slots[j]] = { ...d, day: DAYS7[slots[j]] }; });
+      const li = longest ? wk.findIndex((d) => d.src === longest.src && d.w) : -1;
+      const longCost = li < 0 ? 0 : weekend != null ? (li === weekend ? 0 : 5) : (li < 6 && wk[li + 1].w ? 3 : 0);
+      const shift = wk.reduce((n, d, i) => n + (d.w ? Math.abs(i - d.src) : 0), 0);
+      const cost = 1000 * hardBreaks(wk, prevSun, workouts) + softCost(wk, prevSun, workouts) + longCost + shift;
+      if (cost < bestCost) { best = wk; bestCost = cost; }
+    }
+    best.forEach((d) => { if (!d.w) d.src = spare.shift(); }); // rest days take the free slots, so every src stays unique
+    return best;
+  }
+  function arrangeDays(plan, mask, workouts) { // the plan on the rider's days, or null if too few are ticked
+    if (dayCount(mask) < daysNeeded(plan)) return null;
+    const weeks = [];
+    for (let i = 0; i < plan.weeks.length; i++) weeks.push({ ...plan.weeks[i], days: arrangeDaysWeek(plan.weeks[i].days, mask, i ? weeks[i - 1].days[6] : null, workouts) });
+    return { ...plan, weeks };
+  }
+
   const slug = (s) => String(s).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 60) || 'workout';
 
-  root.Exports = { flatten, totalSeconds, stats, zoneOf, wattRange, hrRange, effortName, testEffort, HR_FLOOR, toFIT, toZWO, toMRC, toERG, toICS, describeSteps, slug, arrangePlan, restDays, weekOk, softCost, WEEKDAYS, cadText, STEADY_BAND };
+  root.Exports = { flatten, totalSeconds, stats, zoneOf, wattRange, hrRange, effortName, testEffort, HR_FLOOR, toFIT, toZWO, toMRC, toERG, toICS, describeSteps, slug, arrangePlan, restDays, weekOk, softCost, WEEKDAYS, DAYS7, arrangeDays, daysNeeded, planDays, dayCount, cadText, STEADY_BAND };
 })(typeof window !== 'undefined' ? window : globalThis);
