@@ -453,19 +453,13 @@
     <section class="hero">
       <div class="hero-copy">
         <h1>A training plan that explains itself</h1>
-        <p class="lede">Eight weeks of structured cycling. Every session tells you what it's for. Free with your email.</p>
+        <p class="lede">Eight weeks of structured cycling. Every session tells you what it's for.</p>
         <p class="hero-note">No power meter needed: ride by heart rate or feel.</p>
         <div class="hero-cta">
           <a class="btn btn-primary" href="#setup">Start free ${icon('right')}</a>
           <button class="btn btn-line" type="button" id="toOptions">Compare free and premium</button>
         </div>
       </div>
-      ${hw ? `<div class="hero-art"><figure class="hero-shot">
-        <div class="hs-head"><p class="hs-name">${esc(hw[1].name)}</p><p class="hs-meta"><i class="swatch" style="--c:${typeColor(hw[1].type)}"></i>${esc(typeName(hw[1].type))} · ${hm(hst.seconds)}</p></div>
-        ${profileChart(hw[1])}
-        <figcaption class="hs-why"><p class="who">Why this session</p><p class="q">${md(hw[1].purpose)}</p>
-          <a class="link-arrow" href="#workout-${safeId(hw[0])}">See the whole session ${icon('right')}</a></figcaption>
-      </figure></div>` : ''}
     </section>
 
     <section class="sec"><div class="wrap">
@@ -504,7 +498,17 @@
         </tbody>
       </table>
       <div class="cmp-go"><a class="btn btn-primary" href="#setup">Start free ${icon('right')}</a><a class="btn btn-ink" href="#premium">See premium</a></div>
-    </div></section>`;
+    </div></section>
+      ${hw ? `<section class="sec"><div class="wrap">
+      <div class="sec-stack"><h2 class="h-md">What a session looks like</h2><p>Every session comes with its why. Here's one from the build weeks.</p></div>
+      <figure class="hero-shot sample">
+        <div class="hs-head"><p class="hs-name">${esc(hw[1].name)}</p><p class="hs-meta"><i class="swatch" style="--c:${typeColor(hw[1].type)}"></i>${esc(typeName(hw[1].type))} · ${hm(hst.seconds)}</p></div>
+        ${profileChart(hw[1])}
+        <figcaption class="hs-why"><p class="who">Why this session</p><p class="q">${md(hw[1].purpose)}</p>
+          <a class="link-arrow" href="#workout-${safeId(hw[0])}">See the whole session ${icon('right')}</a></figcaption>
+      </figure>
+    </div></section>` : ''}
+`;
   }
 
   function viewSetup() {

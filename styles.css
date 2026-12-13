@@ -102,12 +102,14 @@ main { outline: none; min-height: 70vh; }
 .lede { font-size: clamp(1.1rem, 1.6vw, 1.3rem); line-height: 1.5; color: var(--ink-2); max-width: 46ch; }
 
 /* ---------- home: hero ---------- */
-.hero { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.08fr); min-height: min(720px, calc(100vh - 64px)); }
+.hero { border-bottom: 1px solid var(--rule); }
+.hero h1, .hero .lede { max-width: 18ch; }
+.hero .lede { max-width: 46ch; }
+.hero-shot.sample { max-width: 760px; }
 .hero-copy { padding: clamp(48px, 7vw, 96px) clamp(24px, 4vw, 64px) clamp(40px, 5vw, 64px) max(var(--gut), calc((100vw - var(--wrap)) / 2 + var(--gut))); display: flex; flex-direction: column; }
 .hero h1 { font-size: clamp(2.75rem, 5.4vw, 4.6rem); line-height: 1; letter-spacing: -0.03em; }
 .hero .lede { margin-top: 28px; }
 .hero-cta { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 36px; }
-.hero-art { display: flex; align-items: center; padding: clamp(32px, 4vw, 56px) max(var(--gut), calc((100vw - var(--wrap)) / 2 + var(--gut))) clamp(32px, 4vw, 56px) clamp(24px, 4vw, 56px); background: var(--paper-2); }
 /* the product shot: one real session, drawn and explained the way the course shows it */
 .hero-shot { margin: 0; width: 100%; max-width: 600px; background: var(--surface); border: 1px solid var(--rule); padding: clamp(20px, 2.6vw, 32px); }
 .hs-head { display: flex; justify-content: space-between; align-items: baseline; gap: 6px 16px; flex-wrap: wrap; padding-bottom: 14px; border-bottom: 1px solid var(--ink); }
@@ -532,9 +534,7 @@ main { outline: none; min-height: 70vh; }
   .wo-grid, .dash-grid,     .wo-side, .dash-side { margin-top: 40px; }
   .dash-top { display: block; }
   .dash-top .dash-acts { margin-top: 18px; }
-  .hero { grid-template-columns: 1fr; min-height: 0; }
   .hero-copy { padding: 40px var(--gut) 32px; }
-  .hero-art { padding: 28px var(--gut) 36px; }
   .week-head, .wo-head, .setup { display: block; }
   .plans { grid-template-columns: 1fr; }
   .pl, .pl + .pl { display: grid; grid-template-columns: minmax(0, 1fr) 150px; gap: 0 16px; padding: 16px 0 26px; border-left: 0; }
