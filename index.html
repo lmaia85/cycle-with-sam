@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="en" data-live>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Cycle with Sam · An 8-week cycling course</title>
+  <meta name="description" content="Cycle with Sam: an 8-week training course for amateur road riders. Three time budgets, an FTP test and retest, workouts in your own watts, and a lesson every week. Free in the browser.">
+  <meta name="color-scheme" content="light dark">
+  <meta name="theme-color" content="#f1efe9" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#121211" media="(prefers-color-scheme: dark)">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400..700&family=Libre+Baskerville:wght@400;700&display=swap">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+  <header class="topbar">
+    <div class="topbar-in">
+      <a class="brand" href="#home" aria-label="Cycle with Sam, home">
+        <span class="brand-name">Cycle with Sam</span>
+        <span class="brand-by">8-week course</span>
+      </a>
+      <nav class="nav" aria-label="Main">
+        <a href="#course" data-nav="course">Course</a>
+        <a href="#zones" data-nav="zones">Zones</a>
+        <a href="#premium" data-nav="premium">Premium</a>
+      </nav>
+      <button class="theme-btn" type="button" id="themeBtn" aria-label="Switch colour theme"></button>
+    </div>
+  </header>
+  <main id="main" tabindex="-1"></main>
+  <footer class="foot">
+    <div class="foot-in">
+      <p class="foot-brand">Cycle with Sam</p>
+      <p>An eight-week course by Cycling with Sam. Train sensibly: check with a doctor before hard efforts if you have any health concerns.</p>
+    </div>
+  </footer>
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  <script src="exports.js"></script>
+  <script src="course.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
