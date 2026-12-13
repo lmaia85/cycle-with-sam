@@ -638,7 +638,7 @@
       save();
       saveSignup({ email, source: 'free', plan: p, mode: m, news: $('#news', root).checked }); // in the background: the plan opens now
       location.hash = `#week-${currentWeek()}`;
-      toast(LIVE ? 'You\'re in. Your plan is ready, and week 1 is on its way to your inbox.' : 'You\'re in. Your plan is ready.');
+      toast(LIVE ? 'You\'re in. Check your inbox and confirm your email to get week 1.' : 'You\'re in. Your plan is ready.');
     });
   }
 
@@ -1180,7 +1180,7 @@
         save();
         saveSignup({ email, source: 'premium', plan: planKey(), mode: mode(), news: !!(S.signup && S.signup.news) }); // in the background
         render(true);
-        toast(LIVE ? 'You\'re on the list. We\'ll email you.' : 'You\'re in. The premium preview is on in this browser.');
+        toast(LIVE ? 'You\'re on the list. Check your inbox to confirm your email.' : 'You\'re in. The premium preview is on in this browser.');
       });
     }
     const msg = $('#bulkMsg', root), wk = Math.min(S.lastWeek || currentWeek(), plan().weeks.length);
@@ -1252,6 +1252,12 @@
   }
 
   /* ---------- boot ---------- */
+  function readConfirmed() { // Brevo's confirmation link lands on ?confirmed=1
+    if (!new URLSearchParams(location.search).has('confirmed')) return false;
+    history.replaceState(null, '', location.pathname + location.hash);
+    return true;
+  }
+
   function readPurchase() { // Stripe sends buyers back to ?paid=<checkout session id>#premium
     const id = new URLSearchParams(location.search).get('paid');
     if (!okPurchase(id)) return false;
@@ -1271,9 +1277,9 @@
     });
     matchMedia('(prefers-color-scheme: dark)').addEventListener('change', applyTheme);
     addEventListener('hashchange', () => render());
-    const fromLink = readPlanLink(), bought = readPurchase();
+    const fromLink = readPlanLink(), bought = readPurchase(), confirmed = readConfirmed();
     render(true);
-    if (bought) toast('Premium is on. Thank you!'); else if (fromLink) toast('Your plan is loaded on this device.');
+    if (bought) toast('Premium is on. Thank you!'); else if (confirmed) toast('Email confirmed. Week 1 is on its way.'); else if (fromLink) toast('Your plan is loaded on this device.');
   }
 
   if (window.COURSE) boot();
