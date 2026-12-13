@@ -502,7 +502,6 @@
           ${row('Whole plan as a calendar, any week in one download')}
           ${row('Direct sync to Garmin Connect and TrainingPeaks', '<span class="soon">Coming soon</span>')}
         </tbody>
-        <tfoot><tr><th scope="row">Price</th><td>Free with your email</td><td>€19 + VAT, paid once<br><span class="muted">€12 + VAT founding price</span></td></tr></tfoot>
       </table>
       <div class="cmp-go"><a class="btn btn-primary" href="#setup">Start free ${icon('right')}</a><a class="btn btn-ink" href="#premium">See premium</a></div>
     </div></section>`;
@@ -1125,7 +1124,7 @@
         <div class="prem-join">
           ${S.purchase ? `<div class="row"><p>Premium is yours: every session, on any device. Paid once, nothing more to pay. Your plan link carries it to your other devices.</p></div>`
           : isPremium() ? `<div class="row"><p>Preview is on in this browser. Nothing was bought: premium isn't on sale yet.</p><button class="btn btn-line btn-sm" type="button" id="premOff">Turn preview off</button></div>`
-          : CHECKOUT_URL ? `<div class="row"><p>€19 + VAT, paid once, no subscription. VAT depends on your country and is shown at checkout. Have a founding code? Add it there.</p><a class="btn btn-ink" href="${CHECKOUT_URL}">Buy Premium, €19 + VAT</a></div>`
+          : CHECKOUT_URL ? `<div class="row"><p>Paid once, no subscription.</p><a class="btn btn-ink" href="${CHECKOUT_URL}">Buy Premium, €19 + VAT</a></div>`
           : LIVE && S.waitlist ? `<div class="row"><p>You're on the list. We'll email you the €12 founding price when premium goes on sale.</p></div>`
           : `<div class="row"><p>${LIVE ? '€19 + VAT, paid once, no subscription. On sale soon: join the list for the €12 founding price.' : 'Premium isn\'t on sale yet. Try it in this browser, free.'}</p><button class="btn btn-ink" type="button" id="premOpen">${LIVE ? 'Get the founding price' : 'Get premium'}</button></div>
           <form id="premForm" novalidate hidden>
