@@ -327,9 +327,9 @@
   function buildICS() {
     return new Blob([E.toICS(plan(), start(), C.workouts, ftp(), `${C.meta.title} · ${plan().label}`, mode() === 'power' ? null : (s, w) => aim(s, w.type === 'test'))], { type: 'text/calendar' });
   }
-  async function buildWeekZip(wi) {
-    const wk = plan().weeks[wi], sdk = await loadFit(), files = {};
-    wk.days.forEach((d, di) => {
+  async function buildZip(wis) { // the given weeks, all four formats, one folder per format
+    const sdk = await loadFit(), files = {};
+    for (const wi of wis) plan().weeks[wi].days.forEach((d, di) => {
       const w = d.w && C.workouts[d.w];
       if (!w || !E.flatten(w.steps).length) return;
       const n = `w${wi + 1}-${pad(di + 1)}-${d.day.toLowerCase()}-${E.slug(w.name)}`;
@@ -1073,43 +1073,42 @@
   }
 
   // The premium example: the over-unders if the course has them, else the first interval session with repeats.
-  const exampleId = () => (C.workouts['thr-ou-4x10'] ? 'thr-ou-4x10'
-    : (Object.entries(C.workouts).find(([, w]) => w.type !== 'test' && (w.steps || []).some((s) => s.repeat)) || Object.entries(C.workouts).find(([, w]) => E.flatten(w.steps).length) || [])[0]);
-
   // Loading steps per platform: shown only with premium on, one platform at a time.
   const PLATFORMS = [
-    { id: 'garmin', name: 'Garmin Edge', files: '.FIT', body: `<ol>
+    { id: 'garmin', name: 'Garmin Edge', files: '.FIT', use: 'Copy over USB; it shows under Training, Workouts', body: `<ol>
             <li>Connect the Edge to your computer with its USB cable.</li>
             <li>Copy the .FIT file into the <code>Garmin/NewFiles</code> folder.</li>
             <li>Eject and unplug. The Edge files it on restart; find it under Training, Workouts.</li></ol>
             <p>On a Mac, newer Edge models connect as MTP devices and don't show up in Finder. A free MTP app such as OpenMTP gets you to the folder.</p>` },
-    { id: 'icu', name: 'intervals.icu', files: '.FIT .ZWO .MRC .ERG', body: `<ol>
+    { id: 'icu', name: 'intervals.icu', files: '.FIT .ZWO .MRC .ERG', use: 'Import, then it sends the next seven days to Garmin Connect and on to any Garmin', body: `<ol>
             <li>Open your workout library and make a folder for the course.</li>
             <li>Import the files into it (several at once is fine), then drag sessions onto your calendar.</li>
             <li>To get them on a Garmin: Settings, Garmin, tick "Upload planned workouts". The next seven days sync to Garmin Connect and on to your device.</li></ol>` },
-    { id: 'zwift', name: 'Zwift', files: '.ZWO', body: `<ol>
+    { id: 'zwift', name: 'Zwift', files: '.ZWO', use: 'Custom Workouts, synced across your devices', body: `<ol>
             <li>On a Mac or PC, open <code>Documents/Zwift/Workouts/</code> and the folder named with your Zwift ID (all digits).</li>
             <li>Copy the .ZWO files in.</li>
             <li>In Zwift, choose Workouts, then Custom Workouts.</li></ol>
             <p>On Windows, the Zwift icon in the taskbar tray opens the right folder; newer installs may keep it under <code>AppData\\Local\\Zwift</code>. Files added on a computer sync to Zwift on your other devices.</p>` },
-    { id: 'tp', name: 'TrainingPeaks', files: '.ZWO', body: `<ol>
+    { id: 'tp', name: 'TrainingPeaks', files: '.ZWO', use: 'Import into the Workout Library, drag onto your calendar', body: `<ol>
             <li>In the Workout Library, use the menu next to a folder and choose Import Workout.</li>
             <li>Select the .ZWO files. .ZWO is the only format TrainingPeaks imports there.</li>
             <li>Drag a session onto your calendar.</li></ol>
             <p>Ramps become small steps on import. Direct sync from this course to TrainingPeaks: <span class="soon">Coming soon</span></p>` },
-    { id: 'trainerroad', name: 'TrainerRoad', files: '.MRC .ERG', body: `<ol>
+    { id: 'trainerroad', name: 'TrainerRoad', files: '.MRC .ERG', use: 'Workout Creator', body: `<ol>
             <li>Open Workout Creator.</li>
             <li>Drop the .MRC or .ERG file onto the workout list and name it.</li></ol>` },
-    { id: 'rouvy', name: 'Rouvy', files: '.ZWO .MRC .ERG', body: `<ol>
+    { id: 'rouvy', name: 'Rouvy', files: '.ZWO .MRC .ERG', use: 'Workouts section', body: `<ol>
             <li>Import the file in Rouvy's workouts section. .ZWO keeps cadence targets; .MRC and .ERG carry power only.</li></ol>` },
-    { id: 'wahoo', name: 'Wahoo SYSTM', files: 'no file import we could confirm', body: `<p>We couldn't confirm that SYSTM imports workout files, so we won't say it does. Riding a Wahoo KICKR? Zwift, TrainerRoad and Rouvy all control it, and all three import these files.</p>` },
-    { id: 'gconnect', name: 'Garmin Connect', files: 'Coming soon', body: `<p>One-tap sync straight to Garmin Connect isn't built yet. Today: the .FIT over USB, or intervals.icu's Garmin upload.</p>` },
+  ];
+  const NOT_YET = [
+    ['Wahoo ELEMNT and SYSTM', 'No workout-file import we could confirm. Riding a Wahoo KICKR? Use the sessions in Zwift, TrainerRoad or Rouvy.'],
+    ['Hammerhead Karoo, COROS, Polar, Suunto, Apple Watch', 'Not tested, so we won\'t say they work.'],
+    ['One-tap sync to Garmin Connect or TrainingPeaks', 'Coming soon. Today it\'s the file, or intervals.icu\'s Garmin upload.'],
   ];
   const pfId = () => (PLATFORMS.some((x) => x.id === S.platform) ? S.platform : 'garmin');
 
   function viewPremium() {
     const wk = Math.min(S.lastWeek || currentWeek(), plan().weeks.length);
-    const exId = exampleId(), ex = exId && C.workouts[exId], exOcc = exId ? occurrences(exId)[0] : null;
     const m = mode(), builtFor = m === 'power' ? `${ftp()} W` : m === 'hr' ? `${hrBase()} bpm` : '';
     return `<div class="wrap">
       <header class="page-head">
@@ -1117,25 +1116,12 @@
         <p class="lede" style="margin-top:18px">Files for your bike computer, trainer app and calendar, built for your numbers.</p>
       </header>
 
-      ${ex ? `<section class="prem-show">
-        <div class="panel">
-          <div class="panel-head"><h2 class="h-sm"><a href="#workout-${safeId(exId)}">${esc(ex.name)}</a></h2><span class="muted">${exOcc ? `Week ${exOcc.wi + 1} · ` : ''}${hm(stats(ex).seconds)}${builtFor ? ` · built for ${builtFor}` : ''}</span></div>
-          ${profileChart(ex)}
-          ${zoneKey(ex)}
-        </div>
-        <div class="export">
-          <h2 class="h-sm">One session, four files</h2>
-          <p>${m === 'power' ? `Every workout, with targets already in your watts.` : filesNote()}</p>
-          ${fileButtons()}
-          <p class="ex-msg" id="exMsg" hidden></p>
-        </div>
-      </section>` : ''}
-
       <section class="prem-bulk">
-        <h2 class="h-md">A week at a time, or the whole plan</h2>
-        <p class="sub">Built from your plan and start date${builtFor ? `, for ${builtFor}` : ''}. The zip holds the week in all four formats.</p>
+        <h2 class="h-md">Your plan, ready to download</h2>
+        <p class="sub">Built from your plan and start date${builtFor ? `, for ${builtFor}` : ''}. Each zip holds every session in all four formats; the calendar puts them on their dates.</p>
         <div class="bulk">
-          <button class="btn btn-ink" type="button" id="dlWeek">${icon('zip')}Download week ${wk} (.zip) ${premBadge()}</button>
+          <button class="btn btn-ink" type="button" id="dlAll">${icon('zip')}Whole plan, ${plan().weeks.length} weeks (.zip) ${premBadge()}</button>
+          <button class="btn btn-line" type="button" id="dlWeek">${icon('zip')}Week ${wk} only (.zip) ${premBadge()}</button>
           <button class="btn btn-line" type="button" id="dlCal">${icon('cal')}Whole plan calendar (.ics) ${premBadge()}</button>
         </div>
         <p class="ex-msg" id="bulkMsg" hidden></p>
@@ -1154,34 +1140,32 @@
         </div>
       </section>
 
+
       <section class="sec">
-        <div class="sec-stack"><h2 class="h-md">Which file goes where</h2>${isPremium() ? '<p>Loading steps checked against each platform\'s own help pages and forums, December 2026. Menus move; if one has, the file still works.</p>' : ''}</div>
+        <div class="sec-stack"><h2 class="h-md">What it works with</h2><p>Check your setup before you buy. If your device isn't in this list, Premium won't help you yet; the free course works in any browser.</p></div>
         <ul class="fmt-list">
-          ${[['.FIT', 'Garmin workout: watts, heart rate or effort', 'Garmin Edge and Forerunner, intervals.icu'],
-            ['.ZWO', 'Smart trainer, % of FTP', 'Zwift, TrainingPeaks, Rouvy, intervals.icu'],
-            ['.MRC', 'Smart trainer in ERG mode, % of FTP', 'TrainerRoad, Rouvy, intervals.icu'],
-            ['.ERG', `Smart trainer in ERG mode, in watts${mode() === 'power' ? ` for ${ftp()} W` : '. Without a power number, pick .MRC'}`, 'TrainerRoad, Rouvy, intervals.icu'],
-            ['.ICS', 'Your plan on its dates, steps included', 'Apple, Google and Outlook calendars']]
-            .map(([x, n, w]) => `<li><span class="fx">${x}</span><span class="fn">${n}</span><span class="fw">${w}</span></li>`).join('')}
+          ${PLATFORMS.map((x) => `<li><span class="fx">${esc(x.name)}</span><span class="fn">${x.files}</span><span class="fw">${x.use}</span></li>`).join('')}
+          <li><span class="fx">Calendars</span><span class="fn">.ICS</span><span class="fw">Apple, Google and Outlook: every session on its date, steps included</span></li>
+        </ul>
+        <h3 class="h-sm">Not supported yet</h3>
+        <ul class="fmt-list not-yet">
+          ${NOT_YET.map(([n, w]) => `<li><span class="fx">${n}</span><span class="fw">${w}</span></li>`).join('')}
         </ul>
         ${isPremium() ? `<div class="pf-setup" id="load">
-          <h3 class="h-sm">Set up your platform</h3>
-          <div class="pf-pick" role="group" aria-label="Choose your platform">${PLATFORMS.map((x) => `<button type="button" data-pf="${x.id}" aria-pressed="${x.id === pfId() ? 'true' : 'false'}">${esc(x.name)}</button>`).join('')}</div>
-          ${PLATFORMS.map((x) => `<div class="pf" data-pf-panel="${x.id}"${x.id === pfId() ? '' : ' hidden'}><h3>${esc(x.name)} <span class="${x.files === 'Coming soon' ? 'soon' : 'pf-files'}">${x.files}</span></h3>${x.body}</div>`).join('')}
-        </div>` : `<div class="pf-preview">
-          <p class="works-note">Step-by-step setup for each platform comes with Premium.</p>
-          <p class="works-note">Direct sync to Garmin Connect and TrainingPeaks <span class="soon">Coming soon</span></p>
-          <p class="works-note">Wahoo SYSTM isn't listed: we couldn't confirm it imports workout files.</p>
-        </div>`}
+          <h3 class="h-sm"><label for="pfSel">Set up your platform</label></h3>
+          <div class="pf-sel"><select id="pfSel">${PLATFORMS.map((x) => `<option value="${x.id}"${x.id === pfId() ? ' selected' : ''}>${esc(x.name)}</option>`).join('')}</select></div>
+          ${PLATFORMS.map((x) => `<div class="pf" data-pf-panel="${x.id}"${x.id === pfId() ? '' : ' hidden'}><h3>${esc(x.name)} <span class="pf-files">${x.files}</span></h3>${x.body}</div>`).join('')}
+          <p class="pf-note">Steps checked against each platform's own help pages and forums, December 2026. Menus move; if one has, the file still works.</p>
+        </div>` : ''}
       </section>
     </div>`;
   }
   function bindPremium(root) {
-    root.querySelectorAll('[data-pf]').forEach((b) => b.addEventListener('click', () => {
-      S.platform = b.dataset.pf; save();
-      root.querySelectorAll('[data-pf]').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+    const sel = $('#pfSel', root);
+    if (sel) sel.addEventListener('change', () => {
+      S.platform = sel.value; save();
       root.querySelectorAll('[data-pf-panel]').forEach((x) => { x.hidden = x.dataset.pfPanel !== S.platform; });
-    }));
+    });
     const off = $('#premOff', root), open = $('#premOpen', root), pf = $('#premForm', root);
     if (off) off.addEventListener('click', () => { S.premium = false; save(); render(true); toast('Premium preview off'); });
     if (open) open.addEventListener('click', () => { pf.hidden = false; open.closest('.row').hidden = true; $('#pEmail', pf).focus(); });
@@ -1199,10 +1183,9 @@
         toast(LIVE ? 'You\'re on the list. Confirm in the tab that opened.' : 'You\'re in. The premium preview is on in this browser.');
       });
     }
-    const exId = exampleId();
-    if (exId) { bindChart(root, C.workouts[exId]); bindFiles(root, C.workouts[exId]); }
     const msg = $('#bulkMsg', root), wk = Math.min(S.lastWeek || currentWeek(), plan().weeks.length);
-    $('#dlWeek', root).addEventListener('click', (e) => runExport(e.currentTarget, msg, async () => [`cycle-with-sam-week-${wk}.zip`, await buildWeekZip(wk - 1)]));
+    $('#dlAll', root).addEventListener('click', (e) => runExport(e.currentTarget, msg, async () => [`cycle-with-sam-${planKey()}-plan.zip`, await buildZip(plan().weeks.map((_, i) => i))]));
+    $('#dlWeek', root).addEventListener('click', (e) => runExport(e.currentTarget, msg, async () => [`cycle-with-sam-week-${wk}.zip`, await buildZip([wk - 1])]));
     $('#dlCal', root).addEventListener('click', (e) => runExport(e.currentTarget, msg, async () => [`cycle-with-sam-${planKey()}.ics`, buildICS()]));
   }
 
