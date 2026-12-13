@@ -46,7 +46,7 @@
       plan: C.plans[q.get('p')] ? q.get('p') : S.plan,
       mode: ['power', 'hr', 'feel'].includes(q.get('m')) ? q.get('m') : 'power',
       ftp: num('f', 50, 600), lthr: num('h', 100, 220), weight: num('w', 35, 160),
-      start: /^\d{4}-\d{2}-\d{2}$/.test(st) ? st : S.start, rest: E.WEEKDAYS.includes(q.get('r')) ? q.get('r') : '', purchase: okPurchase(q.get('k')) ? q.get('k') : S.purchase, configured: true,
+      start: /^\d{4}-\d{2}-\d{2}$/.test(st) ? st : S.start, rest: E.WEEKDAYS.includes(q.get('r')) ? q.get('r') : '', purchase: okPurchase(q.get('k')) ? q.get('k') : S.purchase, configured: true, verified: true,
     });
     save();
     history.replaceState(null, '', location.pathname + (location.hash || '#course'));
@@ -634,11 +634,12 @@
       const nums = m === 'power' ? { ftp: unk.checked ? 0 : ftpV, weight: unk.checked ? kg : (S.weight || 0), lthr: l || 0 }
         : m === 'hr' ? { lthr: hrUnk.checked ? hrEst : hrV } : {};
       const rest = (f.querySelector('input[name=rest]:checked') || {}).value;
-      Object.assign(S, { mode: m, plan: p, ...nums, start: isoDate(d), rest: rest === 'Mon' ? '' : rest || '', configured: true });
+      // On the public site the plan opens only once the email is confirmed. Riders from before the gate (verified unset) stay open.
+      const open = !LIVE || S.verified === true || (S.verified === undefined && configured());
+      Object.assign(S, { mode: m, plan: p, ...nums, start: isoDate(d), rest: rest === 'Mon' ? '' : rest || '', configured: true, verified: LIVE ? open : S.verified });
       save();
-      saveSignup({ email, source: 'free', plan: p, mode: m, news: $('#news', root).checked }); // in the background: the plan opens now
-      location.hash = `#week-${currentWeek()}`;
-      toast(LIVE ? 'You\'re in. Check your inbox and confirm your email to get week 1.' : 'You\'re in. Your plan is ready.');
+      saveSignup({ email, source: 'free', plan: p, mode: m, news: $('#news', root).checked }); // in the background
+      if (open) { location.hash = `#week-${currentWeek()}`; toast('You\'re in. Your plan is ready.'); } else location.hash = '#course';
     });
   }
 
@@ -1189,6 +1190,27 @@
     $('#dlCal', root).addEventListener('click', (e) => runExport(e.currentTarget, msg, async () => [`cycle-with-sam-${planKey()}.ics`, buildICS()]));
   }
 
+  // Shown instead of the plan until the rider clicks the link in Brevo's confirmation email.
+  const locked = () => LIVE && S.verified === false;
+  function viewCheckEmail() {
+    const em = S.signup && S.signup.email;
+    return `<div class="wrap"><header class="page-head check-email"><h1 class="h-lg">Check your inbox</h1>
+      <p class="lede">We sent a link to ${em ? `<b>${esc(em)}</b>` : 'your email'}. Click it to confirm your email, and your plan opens.</p>
+      <p class="muted">Not there after a minute? Look in spam or promotions.</p>
+      <div class="hero-cta"><button class="btn btn-ink" type="button" id="resend">Send it again</button><a class="btn btn-line" href="#setup">Change email</a></div>
+    </header></div>`;
+  }
+  function bindCheckEmail(root) {
+    $('#resend', root).addEventListener('click', async (e) => {
+      const su = S.signup;
+      if (!su || !su.email) { location.hash = '#setup'; return; }
+      e.currentTarget.disabled = true;
+      const sent = await saveSignup({ email: su.email, source: 'free', plan: S.plan, mode: mode(), news: su.news });
+      toast(sent.length ? 'Sent again. Check your inbox.' : 'That didn\'t go through. Try again in a minute.');
+      e.currentTarget.disabled = false;
+    });
+  }
+
   function viewMissing(text) {
     return `<div class="wrap"><header class="page-head lost"><h1 class="h-lg">Not found</h1><p class="lede" style="margin-top:16px">${esc(text || 'That page isn\'t here.')}</p><p style="margin-top:24px"><a class="btn btn-ink" href="#course">Go to the course</a></p></header></div>`;
   }
@@ -1218,11 +1240,30 @@
     return { name: name || 'home', arg };
   }
 
+  // Blocks fade up as they scroll into view, once each (home page only; off for reduced motion).
+  let revealIO;
+  function reveal(root) {
+    revealIO?.disconnect();
+    if (!('IntersectionObserver' in window) || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const els = [...root.querySelectorAll('.hero-copy > *, .sec > .wrap > :not(.plans), .plans > li')];
+    // a block coming into view also shows every block above it, so a jump down the page leaves no gaps
+    revealIO = new IntersectionObserver((es) => es.forEach((e) => {
+      if (!e.isIntersecting) return;
+      els.slice(0, els.indexOf(e.target) + 1).forEach((el) => { el.classList.add('in'); revealIO.unobserve(el); });
+    }), { rootMargin: '0px 0px -8% 0px' });
+    els.forEach((el) => {
+      el.style.setProperty('--d', `${Math.min([...el.parentNode.children].indexOf(el), 4) * 90}ms`);
+      el.classList.add('reveal');
+      revealIO.observe(el);
+    });
+  }
+
   function render(keep) {
     const { name, arg } = route();
     const main = $('#main');
     let html, bind, nav = '', title = '';
-    switch (name) {
+    switch (locked() && (name === 'course' || name === 'week') ? 'locked' : name) {
+      case 'locked': html = viewCheckEmail(); bind = bindCheckEmail; nav = 'course'; title = 'Check your inbox'; break;
       case 'home': html = viewHome(); bind = (r) => { $('#toOptions', r).addEventListener('click', () => $('#options').scrollIntoView()); const hw = $('.hero-shot .link-arrow', r); if (hw) bindChart(r, C.workouts[hw.hash.slice(9)]); }; break;
       case 'setup': html = viewSetup(); bind = bindSetup; nav = 'course'; title = 'Set up'; break;
       case 'course': html = viewWeek(currentWeek()); bind = bindWeek; nav = 'course'; title = 'Course'; break;
@@ -1236,6 +1277,7 @@
     }
     main.innerHTML = html;
     if (bind) bind(main);
+    if (name === 'home') reveal(main); else revealIO?.disconnect();
     document.querySelectorAll('[data-nav]').forEach((a) => (a.dataset.nav === nav ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current')));
     document.title = title ? `${title} · ${C.meta.title}` : `${C.meta.title} · ${C.meta.subtitle}`;
     if (!keep) { scrollTo(0, 0); main.focus({ preventScroll: true }); }
@@ -1254,7 +1296,9 @@
   /* ---------- boot ---------- */
   function readConfirmed() { // Brevo's confirmation link lands on ?confirmed=1
     if (!new URLSearchParams(location.search).has('confirmed')) return false;
-    history.replaceState(null, '', location.pathname + location.hash);
+    if (S.verified === false) { S.verified = true; save(); }
+    // confirmed on another device (say, the phone's mail app): no plan here yet, the welcome email carries it
+    history.replaceState(null, '', location.pathname + (configured() ? location.hash : '#home'));
     return true;
   }
 
@@ -1279,7 +1323,7 @@
     addEventListener('hashchange', () => render());
     const fromLink = readPlanLink(), bought = readPurchase(), confirmed = readConfirmed();
     render(true);
-    if (bought) toast('Premium is on. Thank you!'); else if (confirmed) toast('Email confirmed. Week 1 is on its way.'); else if (fromLink) toast('Your plan is loaded on this device.');
+    if (bought) toast('Premium is on. Thank you!'); else if (confirmed) toast(configured() ? 'Email confirmed. Your plan is open.' : 'Email confirmed. Open your plan from the welcome email we just sent.'); else if (fromLink) toast('Your plan is loaded on this device.');
   }
 
   if (window.COURSE) boot();
