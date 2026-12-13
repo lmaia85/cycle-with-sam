@@ -472,7 +472,7 @@
           ${row('Whole plan as a calendar, any week in one download')}
           ${row('Direct sync to Garmin Connect and TrainingPeaks', '<span class="soon">Coming soon</span>')}
         </tbody>
-        <tfoot><tr><th scope="row">Price</th><td>Free with your email</td><td>Not on sale yet</td></tr></tfoot>
+        <tfoot><tr><th scope="row">Price</th><td>Free with your email</td><td>€19, paid once<br><span class="muted">€12 founding price</span></td></tr></tfoot>
       </table>
       <div class="cmp-go"><a class="btn btn-primary" href="#setup">Start free ${icon('right')}</a><a class="btn btn-ink" href="#premium">See premium</a></div>
     </div></section>`;
@@ -545,8 +545,8 @@
             <legend>Your email</legend>
             <p class="field-help">Your plan is free. We'll email you when your week starts and when there's something worth knowing.</p>
             ${emailBox('email')}
-            <label class="check"><input type="checkbox" id="news" ${S.signup && S.signup.news ? 'checked' : ''}> Also send me news and new courses from Cycling with Sam</label>
-            <p class="field-note">We only use your email for this course. Unsubscribe any time.</p>
+            <label class="check"><input type="checkbox" id="news" ${S.signup && S.signup.news ? 'checked' : ''}> Get new plans first, with a subscriber discount</label>
+            <p class="field-note">We email you about this course, and about new plans only if you tick the box. Unsubscribe any time.</p>
           </fieldset>
 
           <button class="btn btn-primary" type="submit">Build my plan ${icon('right')}</button>
@@ -1096,10 +1096,10 @@
         <p class="ex-msg" id="bulkMsg" hidden></p>
         <div class="prem-join">
           ${isPremium() ? `<div class="row"><p>Preview is on in this browser. Nothing was bought: premium isn't on sale yet.</p><button class="btn btn-line btn-sm" type="button" id="premOff">Turn preview off</button></div>`
-          : LIVE && S.waitlist ? `<div class="row"><p>You're on the list. We'll email you when premium goes on sale.</p></div>`
-          : `<div class="row"><p>${LIVE ? 'Premium, for weeks 2 to 8, goes on sale soon.' : signedUp() ? 'Week 1\'s files are yours free. Premium, for weeks 2 to 8, isn\'t on sale yet: try it in this browser.' : 'Week 1\'s files are free with sign-up. Premium isn\'t on sale yet: try it in this browser.'}</p><button class="btn btn-ink" type="button" id="premOpen">${LIVE ? 'Tell me when' : 'Get premium'}</button></div>
+          : LIVE && S.waitlist ? `<div class="row"><p>You're on the list. We'll email you the €12 founding price when premium goes on sale.</p></div>`
+          : `<div class="row"><p>${LIVE ? 'Weeks 2 to 8: €19, paid once, no subscription. On sale soon; join the list for the €12 founding price.' : signedUp() ? 'Week 1\'s files are yours free. Premium, for weeks 2 to 8, isn\'t on sale yet: try it in this browser.' : 'Week 1\'s files are free with sign-up. Premium isn\'t on sale yet: try it in this browser.'}</p><button class="btn btn-ink" type="button" id="premOpen">${LIVE ? 'Get the founding price' : 'Get premium'}</button></div>
           <form id="premForm" novalidate hidden>
-            <p class="field-help">Leave your email and we'll tell you first when it's on sale.${LIVE ? '' : ' The preview unlocks now.'}</p>
+            <p class="field-help">${LIVE ? 'Leave your email and we\'ll send you the €12 price when premium goes on sale.' : 'Leave your email and we\'ll tell you first when it\'s on sale. The preview unlocks now.'}</p>
             <div class="inputs">${emailBox('pEmail').replace(/^<div class="inputs">|<\/div>$/g, '')}<button class="btn btn-ink" type="submit">${LIVE ? 'Join the list' : 'Unlock the preview'}</button></div>
             <p class="field-note">No payment, nothing charged. We only use your email for this course. Unsubscribe any time.</p>
             <p class="form-err" role="alert"></p>
