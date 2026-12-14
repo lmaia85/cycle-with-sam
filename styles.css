@@ -670,7 +670,7 @@ main { outline: none; min-height: 70vh; }
 .plan-opts.day-opts { grid-template-columns: repeat(7, 1fr); gap: 6px; }
 .day-opts .plan-opt { padding: 14px 2px; text-align: center; border-radius: 999px; background: none; color: inherit; font: inherit; width: 100%; }
 .day-opts .plan-opt .po-name { font-size: 1.05rem; }
-.day-opts .plan-opt[aria-pressed="true"] { background: var(--ink); color: var(--paper); border-color: var(--ink); }
+.day-opts .plan-opt[aria-pressed="true"] { background: var(--red-btn); color: var(--on-red); border-color: var(--red-btn); }
 .day-opts .plan-opt:focus-visible { outline: 2px solid var(--red); outline-offset: 2px; }
 #daysHint:empty { display: none; }
 
