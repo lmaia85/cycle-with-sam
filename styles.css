@@ -450,6 +450,10 @@ main { outline: none; min-height: 70vh; }
 .zc-stats dd { margin: 2px 0 0; font-weight: 600; font-variant-numeric: tabular-nums; }
 .zc-stats small { display: block; font-weight: 400; font-size: 0.8rem; color: var(--ink-3); }
 .zfeel-track { position: relative; }
+.cta-card { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px 24px; margin-top: 32px; padding: 24px 28px; border-radius: 28px; background: var(--paper-2); }
+.cta-card p { margin: 0; max-width: 46ch; font-weight: 600; }
+.notice-cta b, .notice-confirm b { color: var(--ink); }
+.nc-acts { display: flex; flex-wrap: wrap; gap: 8px; }
 .zfeel .zone-bar { margin-top: 0; }
 .zfeel .zone-bar div { transition: opacity .25s var(--ease); }
 .zfeel .zone-bar div.off { opacity: 0.3; }

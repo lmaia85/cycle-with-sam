@@ -8,6 +8,20 @@
   };
   // The public site (data-live on <html>) has no demo unlock: premium is a waitlist until payment exists.
   const LIVE = document.documentElement.hasAttribute('data-live');
+  // Counting, public site only: GoatCounter (no cookies, nothing personal), on the account Fuel Finder uses, so every path starts /train/.
+  let gcQueue = [];
+  const tally = (path, event) => {
+    if (!LIVE) return;
+    const hit = { path: `/train/${path}`, title: event ? path : document.title, event: !!event };
+    if (gcQueue) gcQueue.push(hit); else window.goatcounter.count(hit);
+  };
+  if (LIVE) {
+    window.goatcounter = { no_onload: true }; // pages are counted per route by tally(), not once on load
+    const gc = document.createElement('script');
+    gc.async = true; gc.src = 'https://gc.zgo.at/count.js'; gc.dataset.goatcounter = 'https://lourencom.goatcounter.com/count';
+    gc.onload = () => { const q = gcQueue; gcQueue = null; q.forEach((h) => window.goatcounter.count(h)); };
+    document.head.append(gc);
+  }
   // Brevo's form: the public site only, so test sign-ups in the artifact stay out of the list.
   // Stripe Payment Links (€19, paid once). Live stays empty until Stripe is activated for real payments: the live site keeps the waiting list till then.
   const CHECKOUT = { live: 'https://buy.stripe.com/5kQ14peBW2wie6m9mPeME00', test: 'https://buy.stripe.com/test_00wcN7crM4fz6Yc3Ks3Nm02' };
@@ -669,7 +683,9 @@
       Object.assign(S, { mode: m, plan: p, ...nums, start: isoDate(d), days: usualDays ? '' : days, rest: usualDays ? S.rest || '' : '', configured: true, verified: LIVE ? open : S.verified });
       save();
       saveSignup({ email, source: 'free', plan: p, mode: m, news: $('#news', root).checked }).then(() => { if (locked()) render(true); }); // in the background
-      if (open) { location.hash = `#week-${currentWeek()}`; toast('You\'re in. Your plan is ready.'); } else location.hash = '#course';
+      tally('signup', true);
+      location.hash = `#week-${currentWeek()}`;
+      toast(open ? 'You\'re in. Your plan is ready.' : 'Nearly there. Confirm your email to unlock weeks 2 to 8.');
     });
   }
 
@@ -713,7 +729,8 @@
           </div>
           <div class="dash-acts">${LIVE && configured() ? `<button class="btn btn-line btn-sm" type="button" id="copyLink">${icon('link')}Copy plan link</button>` : ''}<a class="btn btn-line btn-sm" href="#setup">Edit plan</a></div>
         </div>
-        ${!configured() ? `<div class="notice"><span>You're looking at the ${esc(pl.label.toLowerCase())} plan with a 200 W placeholder FTP.</span><a class="btn btn-ink btn-sm" href="#setup">Set up your plan</a></div>`
+        ${locked() ? confirmBanner()
+          : !configured() ? `<div class="notice notice-cta"><span><b>This is an example week</b> (${esc(pl.label.toLowerCase())}, 200 W FTP). Make it yours: your numbers, your training days, all eight weeks. Free.</span><a class="btn btn-primary btn-sm" href="#setup">Make this mine ${icon('right')}</a></div>`
           : mode() === 'feel' ? ''
           : mode() === 'hr' ? (lthr() ? '' : `<div class="notice notice-form"><span>Heart rates use a placeholder of ${HR_PLACEHOLDER} bpm. Rode the week 1 test? Enter your result.</span>${resultForm(false)}</div>`)
           : !ftpIsEstimate() ? ''
@@ -777,6 +794,7 @@
 
   const bindWeek = (root) => {
     bindDone(root); bindResult(root);
+    if ($('#resend', root)) bindCheckEmail(root);
     const b = $('#copyLink', root);
     if (b) b.addEventListener('click', async () => {
       const link = planLink();
@@ -1050,6 +1068,7 @@
         ${prev ? `<a href="#lesson-${safeId(prev.id)}"><span class="pk">Previous · week ${prev.week}</span><span class="pt">${esc(prev.title)}</span></a>` : '<span></span>'}
         ${next ? `<a class="next" href="#lesson-${safeId(next.id)}"><span class="pk">Next · week ${next.week}</span><span class="pt">${esc(next.title)}</span></a>` : ''}
       </nav>
+      ${configured() ? '' : `<div class="cta-card"><p>Every session in the course comes with its why, like this. Eight weeks, built around your days.</p><a class="btn btn-primary" href="#setup">Get your free plan ${icon('right')}</a></div>`}
     </article>`;
   }
 
@@ -1097,6 +1116,7 @@
         <div class="zfeel-track">${zoneBar()}<input type="range" id="zRange" min="${C.zones[0].lo}" max="1.6" step="0.005" value="0.65" aria-label="Effort, from easy to all-out"></div>
       </div>
       <div class="zcards" aria-live="polite">${rows}</div>
+      ${configured() ? '' : `<div class="cta-card"><p>Ride these zones in eight weeks of sessions built around your days.</p><a class="btn btn-primary" href="#setup">Get your free plan ${icon('right')}</a></div>`}
       ${m === 'power' && !L ? '<p class="ex-note">Add your threshold heart rate to see these in beats per minute. The FTP test gives a good estimate: take 95% of your average heart rate for the 20 minutes.</p>' : ''}
       ${m === 'hr' && !lthr() ? `<p class="ex-note">${HR_PLACEHOLDER} bpm is a placeholder until your test: take 95% of your average heart rate for the 20 minutes.</p>` : ''}
     </div>`;
@@ -1252,18 +1272,10 @@
   const locked = () => LIVE && S.verified === false;
   // Week 1 is open to everyone; weeks 2-8 need an email, then the confirmation click. Riders from before the gate (verified unset) stay open.
   const hasPlan = () => !LIVE || S.verified === true || (S.verified === undefined && configured());
-  function viewCheckEmail() {
-    const em = S.signup && S.signup.email;
-    if (S.signup && S.signup.failed) return `<div class="wrap"><header class="page-head check-email"><h1 class="h-lg">That didn't go through</h1>
-      <p class="lede">We couldn't send the link to ${em ? `<b>${esc(em)}</b>` : 'your email'}. Check the address, or try again in a minute.</p>
-      <div class="hero-cta"><button class="btn btn-ink" type="button" id="resend">Try again</button><a class="btn btn-line" href="#setup">Change email</a></div>
-    </header></div>`;
-    return `<div class="wrap"><header class="page-head check-email"><h1 class="h-lg">Check your inbox</h1>
-      <p class="lede">We sent a link to ${em ? `<b>${esc(em)}</b>` : 'your email'}. Click it to confirm your email, and your plan opens.</p>
-      <p class="muted">Not there after a minute? Look in spam or promotions.</p>
-      <div class="hero-cta"><button class="btn btn-ink" type="button" id="resend">Send it again</button><a class="btn btn-line" href="#setup">Change email</a></div>
-      <p style="margin-top:24px"><a class="link-arrow" href="#week-1">See week 1 while you wait ${icon('right')}</a></p>
-    </header></div>`;
+  function confirmBanner() {
+    const em = S.signup && S.signup.email, who = em ? `<b>${esc(em)}</b>` : 'your email', failed = S.signup && S.signup.failed;
+    return `<div class="notice notice-confirm"><span>${failed ? `We couldn't send the link to ${who}. Check the address, or try again in a minute.` : `Check your inbox: we sent a link to ${who}. Click it to unlock weeks 2 to 8. Not there? Look in spam or promotions.`}</span>
+      <span class="nc-acts"><button class="btn btn-ink btn-sm" type="button" id="resend">${failed ? 'Try again' : 'Send it again'}</button><a class="btn btn-line btn-sm" href="#setup">Change email</a></span></div>`;
   }
   function bindCheckEmail(root) {
     $('#resend', root).addEventListener('click', async (e) => {
@@ -1296,10 +1308,10 @@
       <p>Stripe handles the payment. We never see your card details. Stripe tells us your email, your country, what you paid and the receipt, and we keep those records as long as tax law requires. In your browser we keep only the checkout reference that unlocks Premium.</p>
       <h2>The services this site uses</h2>
       <p>The site is hosted on GitHub Pages, which, like any web host, sees your IP address when you visit. Device files are built in your browser using a code library from the jsDelivr network, loaded only when you download one. Emails go through Brevo and payments through Stripe. Each has its own privacy policy.</p>
-      <p>No analytics, no ad trackers, no cookies.</p>
+      <p>We count visits with GoatCounter: which pages are opened, and when someone signs up or confirms their email. It uses no cookies and keeps nothing that identifies you. No ad trackers.</p>
       <h2>Who looks after your data</h2>
       <p>The person named on <a href="#about">Who runs this site</a>. If you think we have handled your data wrongly, tell us first at ${MAIL}. You can also complain to the Spanish data protection agency (AEPD) or the one in your own country.</p>
-      <p class="muted">Updated 13 December 2026. See also the <a href="#terms">Terms</a>.</p>
+      <p class="muted">Updated 14 December 2026. See also the <a href="#terms">Terms</a>.</p>
     </article></div>`;
   }
 
@@ -1387,9 +1399,8 @@
     const { name, arg } = route();
     const main = $('#main');
     let html, bind, nav = '', title = '';
-    // Course is the funnel: no plan yet opens set-up; right after sign-up it says check your inbox
-    switch (locked() && name === 'course' ? 'locked' : name === 'course' && !configured() ? 'setup' : name) {
-      case 'locked': html = viewCheckEmail(); bind = bindCheckEmail; nav = 'course'; title = 'Check your inbox'; break;
+    const view = name === 'course' && !configured() ? 'setup' : name; // Course is the funnel: no plan yet opens set-up
+    switch (view) {
       case 'home': html = viewHome(); bind = (r) => { $('#toOptions', r).addEventListener('click', () => $('#options').scrollIntoView()); const hw = $('.hero-shot .link-arrow', r); if (hw) bindChart(r, C.workouts[hw.hash.slice(9)]); }; break;
       case 'setup': html = viewSetup(); bind = bindSetup; nav = 'course'; title = 'Set up'; break;
       case 'course': html = viewWeek(currentWeek()); bind = bindWeek; nav = 'course'; title = 'Course'; break;
@@ -1409,6 +1420,7 @@
     document.querySelectorAll('[data-nav]').forEach((a) => (a.dataset.nav === nav ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current')));
     document.title = title ? `${title} · ${C.meta.title}` : `${C.meta.title} · ${C.meta.subtitle}`;
     if (!keep) { scrollTo(0, 0); main.focus({ preventScroll: true }); }
+    if (!keep || keep === 'first') tally(view === 'week' ? `week-${parseInt(arg, 10) || ''}` : view);
     if (name === 'premium' && arg) document.getElementById(arg)?.scrollIntoView();
   }
 
@@ -1450,7 +1462,8 @@
     matchMedia('(prefers-color-scheme: dark)').addEventListener('change', applyTheme);
     addEventListener('hashchange', () => render());
     const fromLink = readPlanLink(), bought = readPurchase(), confirmed = readConfirmed();
-    render(true);
+    if (confirmed) tally('confirmed', true); if (fromLink) tally('plan-link', true); if (bought) tally('premium-bought', true);
+    render('first'); // keeps the scroll like render(true), but counts the landing page
     if (bought) toast('Premium is on. Thank you!'); else if (confirmed) toast(configured() ? 'Email confirmed. Your plan is open.' : 'Email confirmed. Open your plan from the welcome email we just sent.'); else if (fromLink) toast('Your plan is loaded on this device.');
   }
 
