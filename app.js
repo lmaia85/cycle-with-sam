@@ -376,7 +376,7 @@
     }).join('');
     return `<header class="pp-cover"><p class="pp-brand">Cycle with Sam</p><h1>Your eight weeks</h1>
       <p>${[esc(PLAN_NAME[planKey()] || ''), esc(pl.label.toLowerCase()), numbersLine(), `starts ${fmtDate(start())}`].filter(Boolean).join(' · ')}</p>
-      <p>Tick each session as you ride it. Your plan online, with every session in full: <a href="${site}#course">${esc(site.replace(/^https?:\/\//, ''))}</a></p></header>
+      <p>Tick each session as you ride it. Your plan online, with every session in full: <a href="${esc(planLink())}">${esc(site.replace(/^https?:\/\//, ''))}</a></p></header>
       <section class="pp-zones"><h2>Your zones</h2><table>${zones}</table></section>${weeks}`;
   }
   // One session's steps on one line, repeats kept together: "10 min Warm up 113–175 W · 3 × (12 min Tempo 208 W, 4 min Easy 138 W)".
