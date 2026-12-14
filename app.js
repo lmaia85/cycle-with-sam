@@ -539,7 +539,7 @@
       </label>`;
     }).join('');
     return `<div class="wrap">
-      <header class="page-head"><h1 class="h-lg">Set up your eight weeks</h1></header>
+      <header class="page-head"><h1 class="h-lg">Set up your eight weeks</h1>${configured() ? '' : `<p style="margin-top:16px"><a class="link-arrow" href="#week-1">Not sure yet? See an example week ${icon('right')}</a></p>`}</header>
       <div class="setup">
         <form class="setup-form" id="setupForm" novalidate>
           <fieldset class="field-group">
@@ -1071,13 +1071,15 @@
       const pct = last ? `Over ${Math.round(C.zones[i - 1] ? C.zones[i - 1].hi * 100 : z.lo * 100)}%` : `${Math.round(z.lo * 100)}–${Math.round(z.hi * 100)}%`;
       const hr = z.hr && L ? (z.hr[1] >= 1.06 && last ? `${Math.round(z.hr[0] * L)}+` : z.hr[0] ? `${Math.round(z.hr[0] * L)}–${Math.round(z.hr[1] * L)}` : `Under ${Math.round(z.hr[1] * L)}`) + ' bpm' : z.hr ? (L ? '' : `${Math.round(z.hr[0] * 100)}–${Math.round(z.hr[1] * 100)}% of threshold`) : '';
       const rpe = z.rpe ? (z.rpe[0] === z.rpe[1] ? z.rpe[0] : `${z.rpe[0]}–${z.rpe[1]}`) : '–';
-      return `<tr>
-        <td><div class="zn"><i class="sw" style="--c:${zoneVar(z)}"></i><span class="zid">${esc(z.id.toUpperCase())}</span><span class="zname">${esc(z.name)}</span></div></td>
-        ${m === 'power' ? `<td data-l="Power"><span class="wv">${wv}</span><span class="pct">${pct} FTP</span></td>` : ''}
-        ${m !== 'feel' ? `<td data-l="Heart rate">${hr ? `<span class="wv">${hr}</span>` : `<span class="muted">${m === 'hr' ? 'By feel: all-out' : 'Too short to show'}</span>`}</td>` : ''}
-        <td data-l="Effort (RPE)" class="num">${rpe}<span class="pct">out of 10</span></td>
-        <td class="feel">${esc(z.feel || '')}</td>
-      </tr>`;
+      return `<div class="zcard" style="--c:${zoneVar(z)}" hidden>
+        <div class="zc-head">${m === 'power' ? '<b class="zc-w" data-w></b>' : ''}<span class="zc-z"><i class="sw"></i>${esc(z.id.toUpperCase())} ${esc(z.name)}</span></div>
+        <p class="zc-feel">${esc(z.feel || '')}</p>
+        <dl class="zc-stats">
+          ${m === 'power' ? `<div><dt>Power</dt><dd>${wv}<small>${pct} FTP</small></dd></div>` : ''}
+          ${m !== 'feel' ? `<div><dt>Heart rate</dt><dd>${hr || (m === 'hr' ? 'By feel: all-out' : 'Too short to show')}</dd></div>` : ''}
+          <div><dt>Effort</dt><dd>${rpe}<small>out of 10</small></dd></div>
+        </dl>
+      </div>`;
     }).join('');
     const from = m === 'feel' ? ' Ride them by how they feel.'
       : m === 'hr' ? ` Worked out from a threshold heart rate of ${L} bpm${lthr() ? '' : ' (placeholder until your test)'}.`
@@ -1091,31 +1093,32 @@
         <button class="btn btn-ink" type="submit">Update zones</button>
       </form>`}
       <div class="zfeel">
-        <p class="zfeel-hint">Drag along the bar, or tap a zone below</p>
-        <p class="zfeel-out" id="zOut"></p>
+        <p class="zfeel-hint">Move along the bar to explore each zone</p>
         <div class="zfeel-track">${zoneBar()}<input type="range" id="zRange" min="${C.zones[0].lo}" max="1.6" step="0.005" value="0.65" aria-label="Effort, from easy to all-out"></div>
       </div>
-      <div class="tbl-wrap"><table class="zones-tbl zones-${m}">
-        <thead><tr><th>Zone</th>${m === 'power' ? '<th>Power</th>' : ''}${m !== 'feel' ? '<th>Heart rate</th>' : ''}<th>Effort (RPE)</th><th>How it feels</th></tr></thead>
-        <tbody>${rows}</tbody>
-      </table></div>
+      <div class="zcards" aria-live="polite">${rows}</div>
       ${m === 'power' && !L ? '<p class="ex-note">Add your threshold heart rate to see these in beats per minute. The FTP test gives a good estimate: take 95% of your average heart rate for the 20 minutes.</p>' : ''}
       ${m === 'hr' && !lthr() ? `<p class="ex-note">${HR_PLACEHOLDER} bpm is a placeholder until your test: take 95% of your average heart rate for the 20 minutes.</p>` : ''}
     </div>`;
   }
   function bindZones(root) {
-    // The marker on the bar: watts at that point, its zone, and the matching row lit up.
-    const r = $('#zRange', root), out = $('#zOut', root), m = mode();
-    const segs = root.querySelectorAll('.zfeel .zone-bar > div'), trs = root.querySelectorAll('.zones-tbl tbody tr');
+    // The marker follows the mouse (or a drag, or the arrow keys); only the zone under it shows.
+    const r = $('#zRange', root), m = mode();
+    const segs = root.querySelectorAll('.zfeel .zone-bar > div'), cards = root.querySelectorAll('.zcard');
     const show = () => {
-      const v = +r.value, i = C.zones.findIndex((z) => v < z.hi), k = i < 0 ? C.zones.length - 1 : i, z = C.zones[k], w = Math.round(v * ftp());
-      out.innerHTML = `${m === 'power' ? `<b class="zf-w">${w} W</b>` : ''}<span class="zf-z"><i class="sw" style="--c:${zoneVar(z)}"></i>${esc(z.id.toUpperCase())} ${esc(z.name)}</span><span class="zf-feel">${esc(z.feel || '')}</span>`;
-      r.setAttribute('aria-valuetext', `${m === 'power' ? `${w} watts, ` : ''}${z.name}`);
+      const v = +r.value, i = C.zones.findIndex((z) => v < z.hi), k = i < 0 ? C.zones.length - 1 : i, w = Math.round(v * ftp());
+      r.setAttribute('aria-valuetext', `${m === 'power' ? `${w} watts, ` : ''}${C.zones[k].name}`);
       segs.forEach((s, j) => s.classList.toggle('off', j !== k));
-      trs.forEach((t, j) => t.classList.toggle('on', j === k));
+      cards.forEach((c, j) => { if (c.hidden !== (j !== k)) c.hidden = j !== k; });
+      const wEl = cards[k].querySelector('[data-w]');
+      if (wEl) wEl.textContent = `${w} W`;
     };
     r.addEventListener('input', show);
-    trs.forEach((t, j) => t.addEventListener('click', () => { const z = C.zones[j]; r.value = (z.lo + Math.min(z.hi, 1.6)) / 2; show(); r.scrollIntoView({ block: 'center', behavior: 'smooth' }); }));
+    r.addEventListener('pointermove', (e) => {
+      if (e.pointerType !== 'mouse') return; // touch drags the native slider
+      const b = r.getBoundingClientRect(), f = Math.min(Math.max((e.clientX - b.left) / b.width, 0), 1);
+      r.value = +r.min + f * (r.max - r.min); show();
+    });
     show();
     const form = $('#zForm', root);
     if (!form) return;
@@ -1384,7 +1387,8 @@
     const { name, arg } = route();
     const main = $('#main');
     let html, bind, nav = '', title = '';
-    switch (locked() && name === 'course' ? 'locked' : name) { // right after sign-up, #course says check your inbox
+    // Course is the funnel: no plan yet opens set-up; right after sign-up it says check your inbox
+    switch (locked() && name === 'course' ? 'locked' : name === 'course' && !configured() ? 'setup' : name) {
       case 'locked': html = viewCheckEmail(); bind = bindCheckEmail; nav = 'course'; title = 'Check your inbox'; break;
       case 'home': html = viewHome(); bind = (r) => { $('#toOptions', r).addEventListener('click', () => $('#options').scrollIntoView()); const hw = $('.hero-shot .link-arrow', r); if (hw) bindChart(r, C.workouts[hw.hash.slice(9)]); }; break;
       case 'setup': html = viewSetup(); bind = bindSetup; nav = 'course'; title = 'Set up'; break;
