@@ -383,7 +383,7 @@
     const sent = [];
     if (SIGNUP_ENDPOINT) {
       try {
-        const body = new URLSearchParams({ EMAIL: email, PLAN: plan, MODE: mode, NEWS: news ? 'yes' : 'no', REST: S.days ? 'Custom' : S.rest || 'Mon', START: S.start || '', LINK: planLink(), email_address_check: '', locale: 'en' });
+        const body = new URLSearchParams({ EMAIL: email, PLAN: plan, MODE: mode, NEWS: news ? 'yes' : 'no', REST: S.days ? 'Custom' : S.rest || 'Mon', START: S.start ? S.start.split('-').reverse().join('-') : '', // the Brevo form takes dates as dd-mm-yyyy and rejects the whole sign-up otherwise LINK: planLink(), email_address_check: '', locale: 'en' });
         const r = await within(fetch(SIGNUP_ENDPOINT, { method: 'POST', body }));
         if (r.ok && (await r.json()).success) sent.push('brevo');
       } catch { /* offline or refused: the email stays in this browser */ }
