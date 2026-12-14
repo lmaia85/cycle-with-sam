@@ -46,9 +46,10 @@
   /* ---------- plan link ---------- */
   // The rider's setup in the address (?p=mid&m=hr&h=163&s=2026-12-14), so their plan opens on any device. Numbers and a date only: never the email.
   const LINK_KEYS = { p: 'plan', m: 'mode', f: 'ftp', h: 'lthr', w: 'weight', s: 'start', r: 'rest', d: 'days', k: 'purchase' };
-  const planLink = () => {
+  // Premium (k) goes only in the buyer's own Premium link, so a plan link shared with friends never gives it away (user, 14 Dec 2026).
+  const planLink = (withPremium = false) => {
     const q = new URLSearchParams();
-    Object.entries(LINK_KEYS).forEach(([k, n]) => { if (S[n]) q.set(k, S[n]); });
+    Object.entries(LINK_KEYS).forEach(([k, n]) => { if (S[n] && (k !== 'k' || withPremium)) q.set(k, S[n]); });
     return `${location.href.split(/[?#]/)[0]}?${q}#course`;
   };
   function readPlanLink() { // returns true when the address carried a plan; values are checked, as anyone can edit a link
@@ -853,11 +854,12 @@
     bindCopy(root);
   };
   function bindCopy(root) {
-    $('#copyLink', root)?.addEventListener('click', async () => {
-      const link = planLink();
-      try { await navigator.clipboard.writeText(link); toast('Plan link copied. Open it on any device to get your plan.'); }
-      catch { prompt('Your plan link. Copy it, then open it on any device:', link); }
+    const copy = (id, link, done, ask) => $(id, root)?.addEventListener('click', async () => {
+      const url = link();
+      try { await navigator.clipboard.writeText(url); toast(done); } catch { prompt(ask, url); }
     });
+    copy('#copyLink', () => planLink(), 'Plan link copied. Open it on any device to get your plan.', 'Your plan link. Copy it, then open it on any device:');
+    copy('#copyPremium', () => planLink(true), 'Premium link copied. Open it on your other devices, and keep it to yourself.', 'Your Premium link. Open it on your other devices, and keep it to yourself:');
   }
 
   // After the test: power gives FTP, heart rate gives threshold heart rate, by feel the rider notes a time on the test road.
@@ -1260,7 +1262,7 @@
         </div>`}
         <p class="ex-msg" id="bulkMsg" hidden></p>
         <div class="prem-join">
-          ${S.purchase ? `<div class="row"><p>Premium is yours: every session, on any device. Paid once, nothing more to pay. Your plan link carries it to your other devices, so keep it somewhere safe.</p><button class="btn btn-line btn-sm" type="button" id="copyLink">${icon('link')}Copy plan link</button></div>`
+          ${S.purchase ? `<div class="row"><p>Premium is yours: every session, on any device. Paid once, nothing more to pay. To use it on another device, open your Premium link there. It's just for you: share your plan link from the Course page instead, which leaves Premium out.</p><button class="btn btn-line btn-sm" type="button" id="copyPremium">${icon('link')}Copy Premium link</button></div>`
           : isPremium() ? `<div class="row"><p>Preview is on in this browser. Nothing was bought: premium isn't on sale yet.</p><button class="btn btn-line btn-sm" type="button" id="premOff">Turn preview off</button></div>`
           : CHECKOUT_URL ? `<div class="row"><p>Paid once, no subscription.</p><a class="btn btn-ink" href="${CHECKOUT_URL}">Buy Premium, €19 + VAT</a></div>`
           : LIVE && S.waitlist ? `<div class="row"><p>You're on the list. We'll email you the €12 founding price when premium goes on sale.</p></div>`
@@ -1365,7 +1367,7 @@
       <header class="page-head"><h1 class="h-lg">Privacy</h1><p class="lede" style="margin-top:16px">What we keep, where, and how to get rid of it. Short, because we keep very little.</p></header>
       <h2>On your device</h2>
       <p>Your plan, numbers, start date, test results and ticked sessions are saved in your browser, on your phone or computer. Clearing your browser data deletes them there. Test results and ticked sessions stay in your browser.</p>
-      <p>Your plan link carries your plan, numbers, training days and start date in the address, so it opens your plan on any device. If you bought Premium, it also carries the code that unlocks it. It doesn't carry your email. Anyone you send it to sees those numbers.</p>
+      <p>Your plan link carries your plan, numbers, training days and start date in the address, so it opens your plan on any device. It doesn't carry Premium or your email. If you bought Premium, your Premium link (on the Premium page) also carries the code that unlocks it, so keep that one to yourself. Anyone you send it to sees those numbers.</p>
       <h2>Your email</h2>
       <p>When you sign up, your email goes to Brevo, the service that sends our emails. You're added only after you click the link in the confirmation email. With your email we keep your plan, how you ride (power, heart rate or feel), your training days, your start date, your plan link and whether you ticked the box for news. The plan link holds your numbers (FTP, threshold heart rate, weight) as they were at sign-up, so our emails can open your plan.</p>
       <p>We use it to send you the course emails, from sam@fuelfinder.fit, one a week, timed from the start date you chose. We send news about new plans and offers only if you ticked the box. We never sell or share your email.</p>
@@ -1406,13 +1408,13 @@
       <!-- TODO: postal address / NIF before selling -->
       <h2>The free course</h2>
       <p>The eight-week course is free to use in your browser. To open your plan you confirm your email, and we then send you one email a week. You can stop them at any time with the unsubscribe link.</p>
-      <p>Use the course for your own training. You can share your plan link with friends. Please don't copy, sell or republish the course.</p>
+      <p>Use the course for your own training. You can share your plan link with friends; it doesn't include Premium. Your Premium link is for you only. Please don't copy, sell or republish the course.</p>
       <h2>Premium</h2>
       <p>Premium gives you every session of your plan as device files (.FIT, .ZWO, .MRC and .ERG) and a calendar file, ready to load into intervals.icu, TrainingPeaks, your bike computer, watch or trainer app.</p>
       <p>We may sometimes offer a discount code.</p>
       <p>Premium costs €19 plus VAT where it applies, paid once. There is no subscription and nothing renews. You see the full price, with tax, at checkout before you pay.</p>
       <p>Stripe handles the payment and sends your receipt. If the checkout names Stripe as the seller, Stripe sells Premium to you for us and its checkout terms cover the payment.</p>
-      <p>Premium unlocks in your browser as soon as you pay, and you can download the files straight away. Your plan link carries it to your other devices, so keep it. If you lose access, email us with your receipt and we'll sort it out.</p>
+      <p>Premium unlocks in your browser as soon as you pay, and you can download the files straight away. Your Premium link, on the Premium page, carries it to your other devices, so keep it and don't share it. If you lose access, email us with your receipt and we'll sort it out.</p>
       <h2>Cancelling and refunds</h2>
       <p>EU law normally gives you 14 days to cancel an online purchase. For digital content delivered straight away, that right ends once delivery starts, if you agreed to it. By buying Premium you ask for it to be delivered immediately, and you accept that you lose the right to cancel once you start a download.</p>
       <p>Even so, if Premium isn't working for you, email ${MAIL} within 14 days of buying and we'll refund you in full.</p>
@@ -1431,7 +1433,7 @@
       <p>We may update these terms when the site changes. The date below shows the latest version. A purchase is covered by the terms in place on the day you bought.</p>
       <h2>Contact</h2>
       <p>Questions, refunds or problems: ${MAIL}.</p>
-      <p class="muted">Updated 13 December 2026.</p>
+      <p class="muted">Updated 14 December 2026.</p>
     </article></div>`;
   }
 
