@@ -676,6 +676,7 @@ main { outline: none; min-height: 70vh; }
 .day-opts .plan-opt .po-name { font-size: 1.05rem; }
 .day-opts .plan-opt[aria-pressed="true"] { background: var(--red-btn); color: var(--on-red); border-color: var(--red-btn); }
 .day-opts .plan-opt:focus-visible { outline: 2px solid var(--red); outline-offset: 2px; }
+.a2hs { margin-top: 12px; font-size: 0.8rem; color: var(--ink-3); }
 .day-key { display: flex; gap: 20px; margin-top: 12px; font-size: 0.8rem; color: var(--ink-2); }
 .day-key span { display: inline-flex; align-items: center; gap: 8px; }
 .day-key i { width: 22px; height: 12px; border-radius: 999px; border: 1px solid var(--rule-2); }
@@ -695,3 +696,38 @@ main { outline: none; min-height: 70vh; }
 .check-email { text-align: center; display: flex; flex-direction: column; align-items: center; gap: 18px; padding: clamp(72px, 10vw, 140px) 0; }
 .check-email .lede { max-width: 40ch; }
 .check-email .hero-cta { margin-top: 12px; }
+
+/* ---------- the plan as a PDF (Save as PDF builds #printPlan, then prints only that) ---------- */
+#printPlan { display: none; }
+@media print {
+  :root, :root[data-theme] { color-scheme: light !important; }
+  html.pp-on body > :not(#printPlan) { display: none !important; }
+  html.pp-on #printPlan { display: block; }
+  @page { size: A4; margin: 14mm 14mm 16mm; }
+  #printPlan { font: 10pt/1.45 var(--sans); color: #141414; }
+  #printPlan a { color: inherit; }
+  #printPlan h1 { font-size: 26pt; font-weight: 700; letter-spacing: -0.02em; margin: 2mm 0 3mm; }
+  #printPlan h2 { font-size: 15pt; font-weight: 700; margin: 0 0 1.5mm; }
+  #printPlan p { margin: 0 0 2mm; }
+  .pp-brand { font-weight: 600; color: #c81d15; }
+  .pp-cover { padding-bottom: 5mm; border-bottom: 1.5pt solid #141414; margin-bottom: 6mm; }
+  .pp-zones table, .pp-days { width: 100%; border-collapse: collapse; }
+  .pp-zones th, .pp-zones td, .pp-days th, .pp-days td { text-align: left; vertical-align: top; padding: 2mm 2mm 2mm 0; border-bottom: 0.5pt solid #ccc; font-weight: 400; }
+  .pp-zones th { white-space: nowrap; font-weight: 600; }
+  .pp-zones th i { display: inline-block; width: 3mm; height: 3mm; border-radius: 0.6mm; margin-right: 2mm; vertical-align: -0.3mm; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+  .pp-zones td:first-of-type { white-space: nowrap; font-weight: 600; }
+  .pp-week { break-before: page; }
+  .pp-zones + .pp-week { break-before: auto; margin-top: 9mm; } /* week 1 starts under the zones */
+  .pp-sum { font-weight: 600; }
+  .pp-note { color: #45443f; }
+  .pp-days { margin-top: 3mm; border-top: 1pt solid #141414; }
+  .pp-days tr { break-inside: avoid; }
+  .pp-days th { width: 22mm; font-weight: 600; white-space: nowrap; }
+  .pp-days td a { font-weight: 700; text-decoration: none; }
+  .pp-meta { color: #6e6e6e; margin-left: 2mm; font-size: 8.5pt; }
+  .pp-why { color: #45443f; font-size: 9pt; margin: 1mm 0 1.5mm !important; }
+  .pp-steps { font-size: 8.5pt; font-variant-numeric: tabular-nums; margin: 0 !important; }
+  .pp-box { width: 7mm; }
+  .pp-box::after { content: ''; display: block; width: 4.5mm; height: 4.5mm; border: 0.8pt solid #141414; border-radius: 1mm; margin-left: auto; }
+  .pp-rest td { color: #6e6e6e; }
+}

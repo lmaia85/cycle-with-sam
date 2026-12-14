@@ -349,6 +349,53 @@
     if (fmt === 'erg') return [`${fileBase(w)}.erg`, new Blob([E.toERG(w, ftp())], { type: 'text/plain' })];
     throw new Error('unknown format');
   }
+  // The whole plan as a printable page: the browser's Save as PDF turns it into the rider's PDF (riders with a plan only).
+  function printPlan() {
+    const pl = plan(), m = mode(), f = ftp(), L = hrBase(), site = location.href.split(/[?#]/)[0];
+    const target = (z, i) => {
+      const last = i === C.zones.length - 1;
+      if (m === 'power') return last ? `${lowW(i)}+ W` : `${lowW(i)}–${Math.round(z.hi * f)} W`;
+      if (m === 'hr' && z.hr && L) return z.hr[0] ? `${Math.round(z.hr[0] * L)}–${Math.round(z.hr[1] * L)} bpm` : `under ${Math.round(z.hr[1] * L)} bpm`;
+      return `effort ${rpeTxt(z)}`;
+    };
+    const zones = C.zones.map((z, i) => `<tr><th><i style="background:${zoneVar(z)}"></i>${esc(z.id.toUpperCase())} ${esc(z.name)}</th><td>${target(z, i)}</td><td>${esc(z.feel || '')}</td></tr>`).join('');
+    const weeks = pl.weeks.map((wk, wi) => {
+      const load = weekLoad(wk), test = wk.days.find((d) => d.w && C.workouts[d.w] && C.workouts[d.w].type === 'test');
+      const note = String(wk.note || '').replace(/\b(Mon|Tues|Wednes|Thurs|Fri|Satur|Sun)day\b/, (x) => (test ? `${FULL_DAY[test.day] || test.day}` : x));
+      const rows = wk.days.map((d, di) => {
+        const date = dateOf(wi, di), w = d.w && C.workouts[d.w], when = `${DOW[date.getDay()]} ${date.getDate()} ${MON[date.getMonth()]}`;
+        if (!w) return `<tr class="pp-rest"><th>${when}</th><td>Rest. Off the bike.</td><td></td></tr>`;
+        const steps = E.flatten(w.steps).length ? stepLine(w.steps, w.type === 'test') : '';
+        return `<tr><th>${when}</th><td><a href="${site}#workout-${safeId(d.w)}">${esc(w.name)}</a><span class="pp-meta">${esc(typeName(w.type))}${d.opt ? ' · optional' : ''} · ${hm(stats(w).seconds)}</span>
+          <p class="pp-why">${md(w.purpose || w.summary || '')}</p>
+          ${steps ? `<p class="pp-steps">${steps}</p>` : ''}</td><td class="pp-box" aria-label="Done"></td></tr>`;
+      }).join('');
+      return `<section class="pp-week"><h2>Week ${wi + 1} · ${esc(String(wk.title || '').replace(/^Week \d+:\s*/, ''))}</h2>
+        <p class="pp-sum">${hm(load.sec)} riding · ${load.n} sessions · ${fmtDate(dateOf(wi, 0), false)} – ${fmtDate(dateOf(wi, 6), false)}</p>
+        <p class="pp-note">${md(note)}</p><table class="pp-days">${rows}</table></section>`;
+    }).join('');
+    return `<header class="pp-cover"><p class="pp-brand">Cycle with Sam</p><h1>Your eight weeks</h1>
+      <p>${[esc(PLAN_NAME[planKey()] || ''), esc(pl.label.toLowerCase()), numbersLine(), `starts ${fmtDate(start())}`].filter(Boolean).join(' · ')}</p>
+      <p>Tick each session as you ride it. Your plan online, with every session in full: <a href="${site}#course">${esc(site.replace(/^https?:\/\//, ''))}</a></p></header>
+      <section class="pp-zones"><h2>Your zones</h2><table>${zones}</table></section>${weeks}`;
+  }
+  // One session's steps on one line, repeats kept together: "10 min Warm up 113–175 W · 3 × (12 min Tempo 208 W, 4 min Easy 138 W)".
+  function stepLine(steps, test, sep = ' · ') {
+    const len = (sec) => (sec % 60 ? `${Math.floor(sec / 60)}:${pad(sec % 60)}` : `${sec / 60} min`);
+    return steps.map((s) => (s.repeat ? `<b>${s.repeat} ×</b> (${stepLine(s.steps, test, ', ')})`
+      : esc(`${len(s.d)} ${s.t || ''} ${aim(s, test)}${s.c != null ? ` @ ${E.cadText(s.c)}` : ''}`.replace(/\s+/g, ' ').trim()))).join(sep);
+  }
+  function savePdf() {
+    let pp = document.getElementById('printPlan');
+    if (!pp) { pp = document.createElement('div'); pp.id = 'printPlan'; document.body.append(pp); }
+    pp.innerHTML = printPlan();
+    const title = document.title;
+    document.title = `Cycle with Sam - ${PLAN_NAME[planKey()] || 'your'} plan`; // the browser names the PDF after the page title
+    document.documentElement.classList.add('pp-on');
+    addEventListener('afterprint', () => { document.documentElement.classList.remove('pp-on'); document.title = title; }, { once: true });
+    tally('pdf', true);
+    print();
+  }
   function buildICS() {
     return new Blob([E.toICS(plan(), start(), C.workouts, ftp(), `${C.meta.title} · ${plan().label}`, mode() === 'power' ? null : (s, w) => aim(s, w.type === 'test'))], { type: 'text/calendar' });
   }
@@ -681,12 +728,16 @@
       const usualDays = days === usual(p); // unchanged: keep the layout the rider already had, rest day included
       // On the public site the plan opens only once the email is confirmed. Riders from before the gate (verified unset) stay open.
       const open = !LIVE || S.verified === true || (S.verified === undefined && configured());
+      // Already confirmed with this email: posting again would only make Brevo send another confirm email.
+      const resave = S.verified === true && !!S.signup && String(S.signup.email || '').toLowerCase() === email.toLowerCase();
       Object.assign(S, { mode: m, plan: p, ...nums, start: isoDate(d), days: usualDays ? '' : days, rest: usualDays ? S.rest || '' : '', configured: true, verified: LIVE ? open : S.verified });
       save();
-      saveSignup({ email, source: 'free', plan: p, mode: m, news: $('#news', root).checked }).then(() => { if (locked()) render(true); }); // in the background
-      tally('signup', true);
+      if (!resave) {
+        saveSignup({ email, source: 'free', plan: p, mode: m, news: $('#news', root).checked }).then(() => { if (locked()) render(true); }); // in the background
+        tally('signup', true);
+      }
       location.hash = `#week-${currentWeek()}`;
-      toast(open ? 'You\'re in. Your plan is ready.' : 'Nearly there. Confirm your email to unlock weeks 2 to 8.');
+      toast(resave ? 'Plan updated.' : open ? 'You\'re in. Your plan is ready.' : 'Nearly there. Confirm your email to unlock weeks 2 to 8.');
     });
   }
 
@@ -728,8 +779,9 @@
             <h1 class="dash-h">Your ${pl.weeks.length === 8 ? 'eight' : pl.weeks.length} weeks</h1>
             <p class="dash-sub">${[esc(PLAN_NAME[planKey()] || ''), esc(pl.label.toLowerCase()), numbersLine(), mode() === 'power' && lthr() ? `threshold heart rate ${lthr()} bpm` : '', `starts ${fmtDate(start())}`].filter(Boolean).join(' · ')}</p>
           </div>
-          <div class="dash-acts">${LIVE && configured() ? `<button class="btn btn-line btn-sm" type="button" id="copyLink">${icon('link')}Copy plan link</button>` : ''}<a class="btn btn-line btn-sm" href="#setup">Edit plan</a></div>
+          <div class="dash-acts">${hasPlan() && configured() ? `<button class="btn btn-line btn-sm" type="button" id="savePdf">${icon('down')}Save as PDF</button>` : ''}${LIVE && configured() ? `<button class="btn btn-line btn-sm" type="button" id="copyLink">${icon('link')}Copy plan link</button>` : ''}<a class="btn btn-line btn-sm" href="#setup">Edit plan</a></div>
         </div>
+        ${hasPlan() && configured() && matchMedia('(pointer: coarse)').matches ? '<p class="a2hs">Tip: tap Share, then Add to Home Screen, and your plan opens from an icon like an app.</p>' : ''}
         ${locked() ? confirmBanner()
           : !configured() ? `<div class="notice notice-cta"><span><b>This is an example week</b> (${esc(pl.label.toLowerCase())}, 200 W FTP). Make it yours: your numbers, your training days, all eight weeks. Free.</span><a class="btn btn-primary btn-sm" href="#setup">Make this mine ${icon('right')}</a></div>`
           : mode() === 'feel' ? ''
@@ -748,7 +800,7 @@
         <p class="wh-note">${md(note)}</p>
       </section>
 
-      ${shut ? `<div class="veil"><div class="days" id="days" inert>${days}</div>${gateCard('the sessions', `Week 1 is open. Weeks 2 to ${pl.weeks.length} and every lesson open once you add your email. It's free.`)}</div>`
+      ${shut ? `<div class="veil"><div class="days" id="days" inert>${days}</div>${gateCard('the sessions', `Week 1 is open. Weeks 2 to ${pl.weeks.length}, every lesson and your plan as a PDF open once you add your email. It's free.`)}</div>`
       : `<div class="days" id="days">${days}</div>`}
       <p class="days-note">Days can move to fit your week. Keep an easy day before the test, and a group ride can stand in for the long ride.</p>
 
@@ -793,6 +845,7 @@
   const bindWeek = (root) => {
     bindDone(root); bindResult(root);
     if ($('#resend', root)) bindCheckEmail(root);
+    $('#savePdf', root)?.addEventListener('click', savePdf);
     const b = $('#copyLink', root);
     if (b) b.addEventListener('click', async () => {
       const link = planLink();
