@@ -683,6 +683,7 @@
     const note = String(wk.note || '').replace(/\b(Mon|Tues|Wednes|Thurs|Fri|Satur|Sun)day\b/, (x) => (test ? `${FULL_DAY[test.day] || test.day}` : x));
     const now = configured() ? currentWeek() : 0, t = today();
     const lesson = C.lessons.find((l) => l.week === n);
+    const shut = n > 1 && !hasPlan(); // week 1 is open to all; later sessions need the email
     const weeksNav = pl.weeks.map((w, i) => {
       const done = pr.perWeek[i];
       return `<a href="#week-${i + 1}" ${i === wi ? 'aria-current="true"' : ''} class="${i + 1 === now ? 'is-now' : ''}" aria-label="Week ${i + 1}, ${esc(w.focus || '')}${i + 1 === now ? ', this week' : ''}">
@@ -729,7 +730,11 @@
         <p class="wh-note">${md(note)}</p>
       </section>
 
-      <div class="days" id="days">${days}</div>
+      ${shut ? `<div class="veil"><div class="days" id="days" inert>${days}</div>
+        <div class="veil-card"><div><h3>${locked() ? 'Confirm your email to see the sessions' : 'Add your email to see the sessions'}</h3>
+          <p>${locked() ? `We sent a link to ${S.signup && S.signup.email ? `<b>${esc(S.signup.email)}</b>` : 'your email'}. Click it and weeks 2 to ${pl.weeks.length} open.` : `Week 1 is open. Weeks 2 to ${pl.weeks.length} open once you add your email. It's free.`}</p>
+          <a class="btn btn-primary" href="#setup">${locked() ? 'Change email' : `Add your email ${icon('right')}`}</a></div></div></div>`
+      : `<div class="days" id="days">${days}</div>`}
       <p class="days-note">Days can move to fit your week. Keep an easy day before the test, and a group ride can stand in for the long ride.</p>
 
       <div class="dash-grid">
@@ -1085,7 +1090,11 @@
         ${hrIn}
         <button class="btn btn-ink" type="submit">Update zones</button>
       </form>`}
-      ${zoneBar()}
+      <div class="zfeel">
+        <p class="zfeel-hint">Drag along the bar, or tap a zone below</p>
+        <p class="zfeel-out" id="zOut"></p>
+        <div class="zfeel-track">${zoneBar()}<input type="range" id="zRange" min="${C.zones[0].lo}" max="1.6" step="0.005" value="0.65" aria-label="Effort, from easy to all-out"></div>
+      </div>
       <div class="tbl-wrap"><table class="zones-tbl zones-${m}">
         <thead><tr><th>Zone</th>${m === 'power' ? '<th>Power</th>' : ''}${m !== 'feel' ? '<th>Heart rate</th>' : ''}<th>Effort (RPE)</th><th>How it feels</th></tr></thead>
         <tbody>${rows}</tbody>
@@ -1095,6 +1104,19 @@
     </div>`;
   }
   function bindZones(root) {
+    // The marker on the bar: watts at that point, its zone, and the matching row lit up.
+    const r = $('#zRange', root), out = $('#zOut', root), m = mode();
+    const segs = root.querySelectorAll('.zfeel .zone-bar > div'), trs = root.querySelectorAll('.zones-tbl tbody tr');
+    const show = () => {
+      const v = +r.value, i = C.zones.findIndex((z) => v < z.hi), k = i < 0 ? C.zones.length - 1 : i, z = C.zones[k], w = Math.round(v * ftp());
+      out.innerHTML = `${m === 'power' ? `<b class="zf-w">${w} W</b>` : ''}<span class="zf-z"><i class="sw" style="--c:${zoneVar(z)}"></i>${esc(z.id.toUpperCase())} ${esc(z.name)}</span><span class="zf-feel">${esc(z.feel || '')}</span>`;
+      r.setAttribute('aria-valuetext', `${m === 'power' ? `${w} watts, ` : ''}${z.name}`);
+      segs.forEach((s, j) => s.classList.toggle('off', j !== k));
+      trs.forEach((t, j) => t.classList.toggle('on', j === k));
+    };
+    r.addEventListener('input', show);
+    trs.forEach((t, j) => t.addEventListener('click', () => { const z = C.zones[j]; r.value = (z.lo + Math.min(z.hi, 1.6)) / 2; show(); r.scrollIntoView({ block: 'center', behavior: 'smooth' }); }));
+    show();
     const form = $('#zForm', root);
     if (!form) return;
     form.addEventListener('submit', (e) => {
@@ -1225,6 +1247,8 @@
 
   // Shown instead of the plan until the rider clicks the link in Brevo's confirmation email.
   const locked = () => LIVE && S.verified === false;
+  // Week 1 is open to everyone; weeks 2-8 need an email, then the confirmation click. Riders from before the gate (verified unset) stay open.
+  const hasPlan = () => !LIVE || S.verified === true || (S.verified === undefined && configured());
   function viewCheckEmail() {
     const em = S.signup && S.signup.email;
     if (S.signup && S.signup.failed) return `<div class="wrap"><header class="page-head check-email"><h1 class="h-lg">That didn't go through</h1>
@@ -1235,6 +1259,7 @@
       <p class="lede">We sent a link to ${em ? `<b>${esc(em)}</b>` : 'your email'}. Click it to confirm your email, and your plan opens.</p>
       <p class="muted">Not there after a minute? Look in spam or promotions.</p>
       <div class="hero-cta"><button class="btn btn-ink" type="button" id="resend">Send it again</button><a class="btn btn-line" href="#setup">Change email</a></div>
+      <p style="margin-top:24px"><a class="link-arrow" href="#week-1">See week 1 while you wait ${icon('right')}</a></p>
     </header></div>`;
   }
   function bindCheckEmail(root) {
@@ -1359,7 +1384,7 @@
     const { name, arg } = route();
     const main = $('#main');
     let html, bind, nav = '', title = '';
-    switch (locked() && (name === 'course' || name === 'week') ? 'locked' : name) {
+    switch (locked() && name === 'course' ? 'locked' : name) { // right after sign-up, #course says check your inbox
       case 'locked': html = viewCheckEmail(); bind = bindCheckEmail; nav = 'course'; title = 'Check your inbox'; break;
       case 'home': html = viewHome(); bind = (r) => { $('#toOptions', r).addEventListener('click', () => $('#options').scrollIntoView()); const hw = $('.hero-shot .link-arrow', r); if (hw) bindChart(r, C.workouts[hw.hash.slice(9)]); }; break;
       case 'setup': html = viewSetup(); bind = bindSetup; nav = 'course'; title = 'Set up'; break;
