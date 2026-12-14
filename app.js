@@ -53,11 +53,15 @@
   };
   function readPlanLink() { // returns true when the address carried a plan; values are checked, as anyone can edit a link
     const q = new URLSearchParams(location.search);
-    if (!q.has('p')) return false;
+    if (!q.has('p')) { // a buyer's link from before they set up a plan: carry Premium only
+      if (okPurchase(q.get('k'))) { S.purchase = q.get('k'); save(); history.replaceState(null, '', location.pathname + (location.hash || '#premium')); }
+      return false;
+    }
     const num = (k, lo, hi) => { const n = +q.get(k); return n >= lo && n <= hi ? n : 0; };
     const st = q.get('s') || '';
     // Same plan already in this browser (an email button, say): keep the rider's newer numbers, like a week 1 test result.
-    if (S.configured && S.plan === q.get('p') && S.start === st) {
+    // The emailed link is the plan at sign-up; a rider who edited since keeps their edits unless they choose the link's plan.
+    if (S.configured && ((S.plan === q.get('p') && S.start === st) || confirm('This link holds the plan from when you signed up, and the plan saved here has changed since.\n\nOK keeps the plan saved here. Cancel loads the plan in the link.'))) {
       Object.assign(S, { verified: true, purchase: okPurchase(q.get('k')) ? q.get('k') : S.purchase });
       save();
       history.replaceState(null, '', location.pathname + (location.hash || '#course'));
@@ -136,7 +140,7 @@
   const configured = () => !!S.configured;
   const dateOf = (wi, di) => { const s = start(); return new Date(s.getFullYear(), s.getMonth(), s.getDate() + wi * 7 + di); };
   const currentWeek = () => {
-    const n = Math.floor((today() - start()) / DAY / 7) + 1;
+    const n = Math.floor(Math.round((today() - start()) / DAY) / 7) + 1; // round: days around a clock change aren't 24 h
     return Math.min(Math.max(n, 1), plan().weeks.length);
   };
   const isPremium = () => !!S.purchase || (!LIVE && !!S.premium);
@@ -727,9 +731,9 @@
       if (E.dayCount(days) < need(p)) return (err.textContent = `Pick at least ${need(p)} days you can train.`);
       const usualDays = days === usual(p); // unchanged: keep the layout the rider already had, rest day included
       // On the public site the plan opens only once the email is confirmed. Riders from before the gate (verified unset) stay open.
-      const open = !LIVE || S.verified === true || (S.verified === undefined && configured());
+      const open = !LIVE || !!S.purchase || S.verified === true || (S.verified === undefined && configured());
       // Already confirmed with this email: posting again would only make Brevo send another confirm email.
-      const resave = S.verified === true && !!S.signup && String(S.signup.email || '').toLowerCase() === email.toLowerCase();
+      const resave = S.verified === true && (!S.signup || String(S.signup.email || '').toLowerCase() === email.toLowerCase()); // no signup here: a device opened from the rider's plan link
       Object.assign(S, { mode: m, plan: p, ...nums, start: isoDate(d), days: usualDays ? '' : days, rest: usualDays ? S.rest || '' : '', configured: true, verified: LIVE ? open : S.verified });
       save();
       if (!resave) {
@@ -779,7 +783,7 @@
             <h1 class="dash-h">Your ${pl.weeks.length === 8 ? 'eight' : pl.weeks.length} weeks</h1>
             <p class="dash-sub">${[esc(PLAN_NAME[planKey()] || ''), esc(pl.label.toLowerCase()), numbersLine(), mode() === 'power' && lthr() ? `threshold heart rate ${lthr()} bpm` : '', `starts ${fmtDate(start())}`].filter(Boolean).join(' · ')}</p>
           </div>
-          <div class="dash-acts">${hasPlan() && configured() ? `<button class="btn btn-line btn-sm" type="button" id="savePdf" title="A copy to keep or print. Your plan works best here.">${icon('down')}PDF backup</button>` : ''}${LIVE && configured() ? `<button class="btn btn-line btn-sm" type="button" id="copyLink">${icon('link')}Copy plan link</button>` : ''}<a class="btn btn-line btn-sm" href="#setup">Edit plan</a></div>
+          <div class="dash-acts">${hasPlan() && configured() ? `<button class="btn btn-line btn-sm" type="button" id="savePdf" title="A copy to keep or print. Your plan works best here.">${icon('down')}PDF backup</button>` : ''}${LIVE && configured() && !locked() ? `<button class="btn btn-line btn-sm" type="button" id="copyLink">${icon('link')}Copy plan link</button>` : ''}<a class="btn btn-line btn-sm" href="#setup">Edit plan</a></div>
         </div>
         ${hasPlan() && configured() && matchMedia('(pointer: coarse)').matches ? '<p class="a2hs">Tip: tap Share, then Add to Home Screen, and your plan opens from an icon like an app.</p>' : ''}
         ${locked() ? confirmBanner()
@@ -846,13 +850,15 @@
     bindDone(root); bindResult(root);
     if ($('#resend', root)) bindCheckEmail(root);
     $('#savePdf', root)?.addEventListener('click', savePdf);
-    const b = $('#copyLink', root);
-    if (b) b.addEventListener('click', async () => {
+    bindCopy(root);
+  };
+  function bindCopy(root) {
+    $('#copyLink', root)?.addEventListener('click', async () => {
       const link = planLink();
       try { await navigator.clipboard.writeText(link); toast('Plan link copied. Open it on any device to get your plan.'); }
       catch { prompt('Your plan link. Copy it, then open it on any device:', link); }
     });
-  };
+  }
 
   // After the test: power gives FTP, heart rate gives threshold heart rate, by feel the rider notes a time on the test road.
   function resultForm(ramp, showNow, week = 1) {
@@ -1245,15 +1251,16 @@
 
       <section class="prem-bulk">
         <h2 class="h-md">Your plan, ready to download</h2>
-        <p class="sub">Built from your plan and start date${builtFor ? `, for ${builtFor}` : ''}. Each zip holds every session in all four formats; the calendar puts them on their dates.</p>
+        ${!configured() && isPremium() ? `<p class="sub">Set up your plan first, so the files carry your numbers, training days and start date.</p>
+        <div class="bulk"><a class="btn btn-ink" href="#setup">Set up your plan ${icon('right')}</a></div>` : `<p class="sub">Built from your plan and start date${builtFor ? `, for ${builtFor}` : ''}. Each zip holds every session in all four formats; the calendar puts them on their dates.</p>
         <div class="bulk">
           <button class="btn btn-ink" type="button" id="dlAll">${icon('zip')}Whole plan, ${plan().weeks.length} weeks (.zip) ${premBadge()}</button>
           <button class="btn btn-line" type="button" id="dlWeek">${icon('zip')}Week ${wk} only (.zip) ${premBadge()}</button>
           <button class="btn btn-line" type="button" id="dlCal">${icon('cal')}Whole plan calendar (.ics) ${premBadge()}</button>
-        </div>
+        </div>`}
         <p class="ex-msg" id="bulkMsg" hidden></p>
         <div class="prem-join">
-          ${S.purchase ? `<div class="row"><p>Premium is yours: every session, on any device. Paid once, nothing more to pay. Your plan link carries it to your other devices.</p></div>`
+          ${S.purchase ? `<div class="row"><p>Premium is yours: every session, on any device. Paid once, nothing more to pay. Your plan link carries it to your other devices, so keep it somewhere safe.</p><button class="btn btn-line btn-sm" type="button" id="copyLink">${icon('link')}Copy plan link</button></div>`
           : isPremium() ? `<div class="row"><p>Preview is on in this browser. Nothing was bought: premium isn't on sale yet.</p><button class="btn btn-line btn-sm" type="button" id="premOff">Turn preview off</button></div>`
           : CHECKOUT_URL ? `<div class="row"><p>Paid once, no subscription.</p><a class="btn btn-ink" href="${CHECKOUT_URL}">Buy Premium, €19 + VAT</a></div>`
           : LIVE && S.waitlist ? `<div class="row"><p>You're on the list. We'll email you the €12 founding price when premium goes on sale.</p></div>`
@@ -1314,15 +1321,16 @@
       });
     }
     const msg = $('#bulkMsg', root), wk = Math.min(S.lastWeek || currentWeek(), plan().weeks.length);
-    $('#dlAll', root).addEventListener('click', (e) => runExport(e.currentTarget, msg, async () => [`cycle-with-sam-${planKey()}-plan.zip`, await buildZip(plan().weeks.map((_, i) => i))]));
-    $('#dlWeek', root).addEventListener('click', (e) => runExport(e.currentTarget, msg, async () => [`cycle-with-sam-week-${wk}.zip`, await buildZip([wk - 1])]));
-    $('#dlCal', root).addEventListener('click', (e) => runExport(e.currentTarget, msg, async () => [`cycle-with-sam-${planKey()}.ics`, buildICS()]));
+    bindCopy(root);
+    $('#dlAll', root)?.addEventListener('click', (e) => runExport(e.currentTarget, msg, async () => [`cycle-with-sam-${planKey()}-plan.zip`, await buildZip(plan().weeks.map((_, i) => i))]));
+    $('#dlWeek', root)?.addEventListener('click', (e) => runExport(e.currentTarget, msg, async () => [`cycle-with-sam-week-${wk}.zip`, await buildZip([wk - 1])]));
+    $('#dlCal', root)?.addEventListener('click', (e) => runExport(e.currentTarget, msg, async () => [`cycle-with-sam-${planKey()}.ics`, buildICS()]));
   }
 
   // Shown instead of the plan until the rider clicks the link in Brevo's confirmation email.
-  const locked = () => LIVE && S.verified === false;
+  const locked = () => LIVE && S.verified === false && !S.purchase; // buyers are never held behind the confirm click
   // Week 1 is open to everyone; weeks 2-8 need an email, then the confirmation click. Riders from before the gate (verified unset) stay open.
-  const hasPlan = () => !LIVE || S.verified === true || (S.verified === undefined && configured());
+  const hasPlan = () => !LIVE || !!S.purchase || S.verified === true || (S.verified === undefined && configured());
   // The card over blurred content for riders who haven't given (or confirmed) their email.
   function gateCard(what, pitch) {
     const em = S.signup && S.signup.email;
@@ -1523,6 +1531,7 @@
     });
     matchMedia('(prefers-color-scheme: dark)').addEventListener('change', applyTheme);
     addEventListener('hashchange', () => render());
+    $('.skip')?.addEventListener('click', (e) => { e.preventDefault(); $('#main').focus(); });
     const fromLink = readPlanLink(), bought = readPurchase(), confirmed = readConfirmed();
     if (confirmed) tally('confirmed', true); if (fromLink) tally('plan-link', true); if (bought) tally('premium-bought', true);
     render('first'); // keeps the scroll like render(true), but counts the landing page
