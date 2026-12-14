@@ -376,7 +376,7 @@
     }).join('');
     return `<header class="pp-cover"><p class="pp-brand">Cycle with Sam</p><h1>Your eight weeks</h1>
       <p>${[esc(PLAN_NAME[planKey()] || ''), esc(pl.label.toLowerCase()), numbersLine(), `starts ${fmtDate(start())}`].filter(Boolean).join(' · ')}</p>
-      <p>Tick each session as you ride it. Your plan online, with every session in full: <a href="${esc(planLink())}">${esc(site.replace(/^https?:\/\//, ''))}</a></p></header>
+      <p>This PDF is a backup to keep or print, and you can tick each session as you ride it. Your plan works best online, with the lessons, every session in full and your progress saved. Open it here: <a href="${esc(planLink())}">${esc(site.replace(/^https?:\/\//, ''))}</a></p></header>
       <section class="pp-zones"><h2>Your zones</h2><table>${zones}</table></section>${weeks}`;
   }
   // One session's steps on one line, repeats kept together: "10 min Warm up 113–175 W · 3 × (12 min Tempo 208 W, 4 min Easy 138 W)".
@@ -779,7 +779,7 @@
             <h1 class="dash-h">Your ${pl.weeks.length === 8 ? 'eight' : pl.weeks.length} weeks</h1>
             <p class="dash-sub">${[esc(PLAN_NAME[planKey()] || ''), esc(pl.label.toLowerCase()), numbersLine(), mode() === 'power' && lthr() ? `threshold heart rate ${lthr()} bpm` : '', `starts ${fmtDate(start())}`].filter(Boolean).join(' · ')}</p>
           </div>
-          <div class="dash-acts">${hasPlan() && configured() ? `<button class="btn btn-line btn-sm" type="button" id="savePdf">${icon('down')}Save as PDF</button>` : ''}${LIVE && configured() ? `<button class="btn btn-line btn-sm" type="button" id="copyLink">${icon('link')}Copy plan link</button>` : ''}<a class="btn btn-line btn-sm" href="#setup">Edit plan</a></div>
+          <div class="dash-acts">${hasPlan() && configured() ? `<button class="btn btn-line btn-sm" type="button" id="savePdf" title="A copy to keep or print. Your plan works best here.">${icon('down')}PDF backup</button>` : ''}${LIVE && configured() ? `<button class="btn btn-line btn-sm" type="button" id="copyLink">${icon('link')}Copy plan link</button>` : ''}<a class="btn btn-line btn-sm" href="#setup">Edit plan</a></div>
         </div>
         ${hasPlan() && configured() && matchMedia('(pointer: coarse)').matches ? '<p class="a2hs">Tip: tap Share, then Add to Home Screen, and your plan opens from an icon like an app.</p>' : ''}
         ${locked() ? confirmBanner()
