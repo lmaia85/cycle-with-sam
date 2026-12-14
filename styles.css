@@ -206,7 +206,9 @@ main { outline: none; min-height: 70vh; }
 .week-sum b { font-weight: 600; color: var(--ink); }
 
 .veil { position: relative; }
-.veil > .days { min-height: 300px; filter: blur(7px); user-select: none; }
+.veil > :first-child { filter: blur(7px); user-select: none; }
+.veil > .days { min-height: 300px; }
+.veil > .lbody { min-height: 360px; max-height: 520px; overflow: hidden; }
 .veil-card { position: absolute; inset: 0; display: grid; place-items: start center; padding: 40px 16px; }
 .veil-card > div { max-width: 26rem; padding: 28px; border-radius: 28px; background: var(--paper); box-shadow: 0 12px 40px rgb(0 0 0 / 0.18); text-align: center; }
 .veil-card h3 { font-size: 1.25rem; font-weight: 600; }

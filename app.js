@@ -747,10 +747,7 @@
         <p class="wh-note">${md(note)}</p>
       </section>
 
-      ${shut ? `<div class="veil"><div class="days" id="days" inert>${days}</div>
-        <div class="veil-card"><div><h3>${locked() ? 'Confirm your email to see the sessions' : 'Add your email to see the sessions'}</h3>
-          <p>${locked() ? `We sent a link to ${S.signup && S.signup.email ? `<b>${esc(S.signup.email)}</b>` : 'your email'}. Click it and weeks 2 to ${pl.weeks.length} open.` : `Week 1 is open. Weeks 2 to ${pl.weeks.length} open once you add your email. It's free.`}</p>
-          <a class="btn btn-primary" href="#setup">${locked() ? 'Change email' : `Add your email ${icon('right')}`}</a></div></div></div>`
+      ${shut ? `<div class="veil"><div class="days" id="days" inert>${days}</div>${gateCard('the sessions', `Week 1 is open. Weeks 2 to ${pl.weeks.length} and every lesson open once you add your email. It's free.`)}</div>`
       : `<div class="days" id="days">${days}</div>`}
       <p class="days-note">Days can move to fit your week. Keep an easy day before the test, and a group ride can stand in for the long ride.</p>
 
@@ -770,7 +767,7 @@
             <h3>${esc(lesson.title)}</h3>
             <span class="lc-k">This week's lesson · ${esc(lesson.minutes)} min read</span>
             <p>${esc(lesson.summary)}</p>
-            <span class="link-arrow">Read it ${icon('right')}</span></a>` : ''}
+            <span class="link-arrow">${hasPlan() ? 'Read it' : 'Free with your email'} ${icon('right')}</span></a>` : ''}
         </div>
       </div>
     </div>`;
@@ -1062,13 +1059,13 @@
         <p class="lesson-k"><b>Lesson ${i + 1} of ${ls.length}</b><span>Week ${l.week}</span><span>${esc(l.minutes)} min read${deeper.length ? ` + ${deepMin(deeper)} min deeper` : ''}</span></p>
         <p class="stand">${md(l.summary || '')}</p>
       </header>
-      <div class="lbody">${body}</div>
+      ${!hasPlan() ? `<div class="veil"><div class="lbody" inert>${(l.body || []).slice(0, 3).map(block).join('')}</div>${gateCard('this lesson', 'Every lesson and all eight weeks of sessions open once you add your email. It\'s free.')}</div>`
+      : `<div class="lbody">${body}</div>
       ${(l.takeaways || []).length ? `<section class="takeaways"><h2>Take away</h2><ol>${l.takeaways.map((t) => `<li><span>${md(t)}</span></li>`).join('')}</ol></section>` : ''}
       <nav class="pager" aria-label="Lessons">
         ${prev ? `<a href="#lesson-${safeId(prev.id)}"><span class="pk">Previous · week ${prev.week}</span><span class="pt">${esc(prev.title)}</span></a>` : '<span></span>'}
         ${next ? `<a class="next" href="#lesson-${safeId(next.id)}"><span class="pk">Next · week ${next.week}</span><span class="pt">${esc(next.title)}</span></a>` : ''}
-      </nav>
-      ${configured() ? '' : `<div class="cta-card"><p>Every session in the course comes with its why, like this. Eight weeks, built around your days.</p><a class="btn btn-primary" href="#setup">Get your free plan ${icon('right')}</a></div>`}
+      </nav>`}
     </article>`;
   }
 
@@ -1272,6 +1269,13 @@
   const locked = () => LIVE && S.verified === false;
   // Week 1 is open to everyone; weeks 2-8 need an email, then the confirmation click. Riders from before the gate (verified unset) stay open.
   const hasPlan = () => !LIVE || S.verified === true || (S.verified === undefined && configured());
+  // The card over blurred content for riders who haven't given (or confirmed) their email.
+  function gateCard(what, pitch) {
+    const em = S.signup && S.signup.email;
+    return `<div class="veil-card"><div><h3>${locked() ? 'Confirm your email to see ' : 'Add your email to see '}${what}</h3>
+      <p>${locked() ? `We sent a link to ${em ? `<b>${esc(em)}</b>` : 'your email'}. Click it and everything opens.` : pitch}</p>
+      <a class="btn btn-primary" href="#setup">${locked() ? 'Change email' : `Add your email ${icon('right')}`}</a></div></div>`;
+  }
   function confirmBanner() {
     const em = S.signup && S.signup.email, who = em ? `<b>${esc(em)}</b>` : 'your email', failed = S.signup && S.signup.failed;
     return `<div class="notice notice-confirm"><span>${failed ? `We couldn't send the link to ${who}. Check the address, or try again in a minute.` : `Check your inbox: we sent a link to ${who}. Click it to unlock weeks 2 to 8. Not there? Look in spam or promotions.`}</span>
@@ -1395,6 +1399,7 @@
     });
   }
 
+  let lastView = '';
   function render(keep) {
     const { name, arg } = route();
     const main = $('#main');
@@ -1419,7 +1424,10 @@
     if (name === 'home') reveal(main); else revealIO?.disconnect();
     document.querySelectorAll('[data-nav]').forEach((a) => (a.dataset.nav === nav ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current')));
     document.title = title ? `${title} · ${C.meta.title}` : `${C.meta.title} · ${C.meta.subtitle}`;
-    if (!keep) { scrollTo(0, 0); main.focus({ preventScroll: true }); }
+    const weekToWeek = view === 'week' && (lastView === 'week' || lastView === 'course'); // the week strip: stay where you are
+    lastView = view;
+    if (weekToWeek && !keep) $('.weeks [aria-current]', main)?.focus({ preventScroll: true });
+    else if (!keep) { scrollTo(0, 0); main.focus({ preventScroll: true }); }
     if (!keep || keep === 'first') tally(view === 'week' ? `week-${parseInt(arg, 10) || ''}` : view);
     if (name === 'premium' && arg) document.getElementById(arg)?.scrollIntoView();
   }
