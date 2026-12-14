@@ -596,6 +596,7 @@
             <legend>Which days can you train?</legend>
             <p class="field-help">Sessions only go on the days you pick. The long ride goes on your last weekend day.</p>
             <div class="plan-opts day-opts">${E.DAYS7.map((d, i) => `<button type="button" class="plan-opt" data-day="${i}" aria-pressed="false"><span class="po-name">${d}</span></button>`).join('')}</div>
+            <p class="day-key" aria-hidden="true"><span><i class="dk-on"></i>I can train</span><span><i></i>Rest day</span></p>
             <p class="field-note" id="daysHint" aria-live="polite"></p>
           </fieldset>
 
