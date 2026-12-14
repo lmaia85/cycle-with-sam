@@ -403,6 +403,7 @@
       }
     } catch { /* no db here, or it said no: the email stays in this browser only */ }
     S.signup.sent = [...new Set([...S.signup.sent, ...sent])];
+    S.signup.failed = !!SIGNUP_ENDPOINT && !sent.includes('brevo'); // no confirm email is coming: the check-email page says so
     save();
     return sent;
   }
@@ -667,7 +668,7 @@
       const open = !LIVE || S.verified === true || (S.verified === undefined && configured());
       Object.assign(S, { mode: m, plan: p, ...nums, start: isoDate(d), days: usualDays ? '' : days, rest: usualDays ? S.rest || '' : '', configured: true, verified: LIVE ? open : S.verified });
       save();
-      saveSignup({ email, source: 'free', plan: p, mode: m, news: $('#news', root).checked }); // in the background
+      saveSignup({ email, source: 'free', plan: p, mode: m, news: $('#news', root).checked }).then(() => { if (locked()) render(true); }); // in the background
       if (open) { location.hash = `#week-${currentWeek()}`; toast('You\'re in. Your plan is ready.'); } else location.hash = '#course';
     });
   }
@@ -1226,6 +1227,10 @@
   const locked = () => LIVE && S.verified === false;
   function viewCheckEmail() {
     const em = S.signup && S.signup.email;
+    if (S.signup && S.signup.failed) return `<div class="wrap"><header class="page-head check-email"><h1 class="h-lg">That didn't go through</h1>
+      <p class="lede">We couldn't send the link to ${em ? `<b>${esc(em)}</b>` : 'your email'}. Check the address, or try again in a minute.</p>
+      <div class="hero-cta"><button class="btn btn-ink" type="button" id="resend">Try again</button><a class="btn btn-line" href="#setup">Change email</a></div>
+    </header></div>`;
     return `<div class="wrap"><header class="page-head check-email"><h1 class="h-lg">Check your inbox</h1>
       <p class="lede">We sent a link to ${em ? `<b>${esc(em)}</b>` : 'your email'}. Click it to confirm your email, and your plan opens.</p>
       <p class="muted">Not there after a minute? Look in spam or promotions.</p>
@@ -1238,8 +1243,8 @@
       if (!su || !su.email) { location.hash = '#setup'; return; }
       e.currentTarget.disabled = true;
       const sent = await saveSignup({ email: su.email, source: 'free', plan: S.plan, mode: mode(), news: su.news });
-      toast(sent.length ? 'Sent again. Check your inbox.' : 'That didn\'t go through. Try again in a minute.');
-      e.currentTarget.disabled = false;
+      render(true);
+      toast(S.signup.failed ? 'That didn\'t go through. Try again in a minute.' : 'Sent. Check your inbox.');
     });
   }
 
