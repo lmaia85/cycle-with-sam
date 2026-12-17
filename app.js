@@ -493,6 +493,7 @@
     : `${ftp()} W FTP${ftpIsEstimate() ? ' (estimate)' : ''}`);
   const hoursLabel = (k) => esc(C.plans[k].label);
   const PLAN_NAME = { low: 'Low hours', mid: 'Mid hours', high: 'High hours' };
+  const TP_PLAN = { low: 722279, mid: 722278, high: 722280 }; // TrainingPeaks store plan ids (STORES.md)
 
   /* ================= views ================= */
 
@@ -574,6 +575,11 @@
         </tbody>
       </table>
       <div class="cmp-go"><a class="btn btn-primary" href="#setup">Start free ${icon('right')}</a><a class="btn btn-ink" href="#premium">See premium</a></div>
+    </div></section>
+
+    <section class="sec" id="trainingpeaks"><div class="wrap">
+      <div class="sec-stack"><h2 class="h-md">Already on TrainingPeaks?</h2><p>The same plan is in the TrainingPeaks store. Buy it there and every session lands straight in your TrainingPeaks calendar, then syncs to your Garmin, Wahoo or Zwift.</p></div>
+      <div class="cmp-go">${keys.map((k) => `<a class="btn btn-line" href="https://www.trainingpeaks.com/training-plans/cycling/tp-${TP_PLAN[k]}" target="_blank" rel="noopener">${PLAN_NAME[k]}, ${C.plans[k].hours.join('–')} h a week ${icon('right')}</a>`).join('')}</div>
     </div></section>
       ${hw ? `<section class="sec"><div class="wrap">
       <div class="sec-stack"><h2 class="h-md">What a session looks like</h2><p>Every session comes with its why. Here's one from the build weeks.</p></div>
