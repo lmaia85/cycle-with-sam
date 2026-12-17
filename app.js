@@ -22,6 +22,8 @@
     gc.onload = () => { const q = gcQueue; gcQueue = null; q.forEach((h) => window.goatcounter.count(h)); };
     document.head.append(gc);
   }
+  // Clicks out to the TrainingPeaks store plans: the link opens a new tab, so this page is still here to send the count.
+  document.addEventListener('click', (e) => { const a = e.target.closest?.('a[data-tp]'); if (a) tally(`trainingpeaks-${a.dataset.tp}`, true); });
   // Brevo's form: the public site only, so test sign-ups in the artifact stay out of the list.
   // Stripe Payment Links (€19, paid once). Live stays empty until Stripe is activated for real payments: the live site keeps the waiting list till then.
   const CHECKOUT = { live: 'https://buy.stripe.com/5kQ14peBW2wie6m9mPeME00', test: 'https://buy.stripe.com/test_00wcN7crM4fz6Yc3Ks3Nm02' };
@@ -579,7 +581,7 @@
 
     <section class="sec" id="trainingpeaks"><div class="wrap">
       <div class="sec-stack"><h2 class="h-md">Already on TrainingPeaks?</h2><p>The same plan is in the TrainingPeaks store. Buy it there and every session lands straight in your TrainingPeaks calendar, then syncs to your Garmin, Wahoo or Zwift.</p></div>
-      <div class="cmp-go">${keys.map((k) => `<a class="btn btn-line" href="https://www.trainingpeaks.com/training-plans/cycling/tp-${TP_PLAN[k]}" target="_blank" rel="noopener">${PLAN_NAME[k]}, ${C.plans[k].hours.join('–')} h a week ${icon('right')}</a>`).join('')}</div>
+      <div class="cmp-go">${keys.map((k) => `<a class="btn btn-line" data-tp="${k}" href="https://www.trainingpeaks.com/training-plans/cycling/tp-${TP_PLAN[k]}" target="_blank" rel="noopener">${PLAN_NAME[k]}, ${C.plans[k].hours.join('–')} h a week ${icon('right')}</a>`).join('')}</div>
     </div></section>
       ${hw ? `<section class="sec"><div class="wrap">
       <div class="sec-stack"><h2 class="h-md">What a session looks like</h2><p>Every session comes with its why. Here's one from the build weeks.</p></div>
