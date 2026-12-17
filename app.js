@@ -1542,7 +1542,9 @@
     addEventListener('hashchange', () => render());
     $('.skip')?.addEventListener('click', (e) => { e.preventDefault(); $('#main').focus(); });
     const fromLink = readPlanLink(), bought = readPurchase(), confirmed = readConfirmed();
-    if (confirmed) tally('confirmed', true); if (fromLink) tally('plan-link', true); if (bought) tally('premium-bought', true);
+    tally('visit', true); // one per page load, whatever page it lands on: the dashboard's visitor count
+    if (confirmed && !S.confirmCounted) { S.confirmCounted = true; save(); tally('confirmed', true); } // once per device, not per click on the email link
+    if (fromLink) tally('plan-link', true); if (bought) tally('premium-bought', true);
     render('first'); // keeps the scroll like render(true), but counts the landing page
     if (bought) toast('Premium is on. Thank you!'); else if (confirmed) toast(configured() ? 'Email confirmed. Your plan is open.' : 'Email confirmed. Open your plan from the welcome email we just sent.'); else if (fromLink) toast('Your plan is loaded on this device.');
   }
