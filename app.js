@@ -1474,7 +1474,7 @@
     const { name, arg } = route();
     const main = $('#main');
     let html, bind, nav = '', title = '';
-    const view = name === 'course' && !configured() ? 'setup' : name; // Course is the funnel: no plan yet opens set-up
+    const view = name === 'course' && !configured() ? 'setup' : name === 'trainingpeaks' ? 'home' : name; // Course is the funnel: no plan yet opens set-up; #trainingpeaks is a link target on home
     switch (view) {
       case 'home': html = viewHome(); bind = (r) => { $('#toOptions', r).addEventListener('click', () => $('#options').scrollIntoView()); const hw = $('.hero-shot .link-arrow', r); if (hw) bindChart(r, C.workouts[hw.hash.slice(9)]); }; break;
       case 'setup': html = viewSetup(); bind = bindSetup; nav = 'course'; title = 'Set up'; break;
@@ -1491,7 +1491,7 @@
     }
     main.innerHTML = html;
     if (bind) bind(main);
-    if (name === 'home') reveal(main); else revealIO?.disconnect();
+    if (view === 'home') reveal(main); else revealIO?.disconnect();
     document.querySelectorAll('[data-nav]').forEach((a) => (a.dataset.nav === nav ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current')));
     document.title = title ? `${title} · ${C.meta.title}` : `${C.meta.title} · ${C.meta.subtitle}`;
     const weekToWeek = view === 'week' && (lastView === 'week' || lastView === 'course'); // the week strip: stay where you are
@@ -1500,6 +1500,7 @@
     else if (!keep) { scrollTo(0, 0); main.focus({ preventScroll: true }); }
     if (!keep || keep === 'first') tally(view === 'week' ? `week-${parseInt(arg, 10) || ''}` : view);
     if (name === 'premium' && arg) document.getElementById(arg)?.scrollIntoView();
+    if (name === 'trainingpeaks') requestAnimationFrame(() => document.getElementById('trainingpeaks')?.scrollIntoView());
   }
 
   /* ---------- theme ---------- */
