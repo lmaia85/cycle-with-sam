@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<meta name="robots" content="noindex">
+<title>Opening in Claude</title>
+<style>body{margin:0;min-height:100vh;display:grid;place-items:center;font:17px/1.5 system-ui,sans-serif;background:#141517;color:#e9eaec;text-align:center;padding:16px}a{color:#ff8a4c}</style>
+</head>
+<body>
+<p id="m">Opening the chat in the Claude app…</p>
+<script>
+// Owner's dashboard helper: claude.ai pages can't open app links, so they link here with the chat id
+// after the # (never sent to the server) and this page hands it to the Claude desktop app.
+{
+  const id = location.hash.slice(1), m = document.getElementById("m");
+  if (/^local_[0-9a-f-]{36}$/.test(id)) {
+    const url = "claude://claude.ai/epitaxy/" + id;
+    location.href = url;
+    m.innerHTML = 'Opening the chat in the Claude app… If nothing happens, <a href="' + url + '">open it here</a>. You can close this tab.';
+  } else m.textContent = "No chat to open.";
+}
+</script>
+</body>
+</html>
