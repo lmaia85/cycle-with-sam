@@ -573,14 +573,14 @@
           ${row('<b>.ZWO</b> for Zwift and TrainingPeaks')}
           ${row('<b>.MRC</b> and <b>.ERG</b> for TrainerRoad, Rouvy and intervals.icu')}
           ${row('Whole plan as a calendar, any week in one download')}
-          ${row('One-tap sending to intervals.icu and TrainingPeaks', '<span class="soon">Coming soon</span>')}
+          ${row('One-tap sending to intervals.icu', '<span class="soon">Coming soon</span>')}
         </tbody>
       </table>
       <div class="cmp-go"><a class="btn btn-primary" href="#setup">Start free ${icon('right')}</a><a class="btn btn-ink" href="#premium">See premium</a></div>
     </div></section>
 
     <section class="sec" id="trainingpeaks"><div class="wrap">
-      <div class="sec-stack"><h2 class="h-md">Already on TrainingPeaks?</h2><p>The same plan is in the TrainingPeaks store. Buy it there and every session lands straight in your TrainingPeaks calendar, then syncs to your Garmin, Wahoo or Zwift.</p></div>
+      <div class="sec-stack"><h2 class="h-md">Already on TrainingPeaks?</h2><p>The same plan is in the TrainingPeaks store. Buy it there and every session lands straight in your TrainingPeaks calendar, then syncs to your Garmin, Wahoo or Zwift. It works with a free TrainingPeaks account. $19.99, paid once.</p></div>
       <div class="cmp-go">${keys.map((k) => `<a class="btn btn-line" data-tp="${k}" href="https://www.trainingpeaks.com/training-plans/cycling/tp-${TP_PLAN[k]}" target="_blank" rel="noopener">${PLAN_NAME[k]}, ${C.plans[k].hours.join('–')} h a week ${icon('right')}</a>`).join('')}</div>
     </div></section>
       ${hw ? `<section class="sec"><div class="wrap">
@@ -1231,7 +1231,8 @@
             <li>Drag a session onto your calendar.</li>
             <li>In Settings, Apps &amp; Devices, connect your device and turn on planned workout sync.</li></ol>
             <p>A free TrainingPeaks account can't put workouts on future dates: you'd add each session on the day. Premium (or its free trial) plans the whole block.</p>
-            <p>Ramps become small steps on import. Direct sync from this course to TrainingPeaks: <span class="soon">Coming soon</span></p>` },
+            <p>Ramps become small steps on import.</p>
+            <p>Rather skip the importing? The same plan is in the <a href="#trainingpeaks">TrainingPeaks store</a>: every session goes onto your calendar on its date, even on a free account.</p>` },
     { id: 'garmin', name: 'Garmin Edge', files: '.FIT', use: 'Copy over USB; it shows under Training, Workouts', body: `<ol>
             <li>Connect the Edge to your computer with its USB cable.</li>
             <li>Copy the .FIT file into the <code>Garmin/NewFiles</code> folder.</li>
@@ -1297,7 +1298,7 @@
         </ul>
         <p class="pf-note">Device not named here? If it syncs with intervals.icu or TrainingPeaks, the sessions reach it. If it syncs with neither, we can't promise it works yet.</p>
         <p class="pf-note">Final Surge only takes workouts built in its own builder or bought from its plan store, so it can't import these files. On Final Surge? Load the sessions straight onto your Garmin or into Zwift, or run free intervals.icu alongside it.</p>
-        <p class="pf-note">One-tap sending to intervals.icu and TrainingPeaks: <span class="soon">Coming soon</span></p>
+        <p class="pf-note">One-tap sending to intervals.icu: <span class="soon">Coming soon</span>. On TrainingPeaks? <a href="#trainingpeaks">The same plan is in its store</a>, straight onto your calendar.</p>
         ${isPremium() ? `<div class="pf-setup" id="load">
           <h3 class="h-sm"><label for="pfSel">Set up your platform</label></h3>
           <div class="pf-sel"><select id="pfSel">${PLATFORMS.map((x) => `<option value="${x.id}"${x.id === pfId() ? ' selected' : ''}>${esc(x.name)}</option>`).join('')}</select></div>
